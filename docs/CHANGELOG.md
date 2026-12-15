@@ -1550,6 +1550,14 @@ Kalan sınır: Groq `gpt-oss-120b` TPM limiti 8000 — soru ≈2K token + sorgu 
 - **Kalıcı:** (1) nginx compose `command`'ı 6 saatte bir `nginx -s reload` yapar (certbot ayrı container, deploy-hook ile sinyal gönderemez); `worker_shutdown_timeout 60s` açık WebSocket'lerin eski worker'ları süresiz yaşatmasını önler. (2) `tls_expiry_job` app'ten nginx'e TLS ile bağlanıp SUNULAN sertifikanın kalan gününü `nexstream_tls_cert_days_remaining`'e yazar (doğrulanamazsa -1); Grafana alert'i < 14 gün → critical. Diskteki dosyaya bakan bir kontrol bu olayı yakalamazdı.
 - **Ders:** 5 gün boyunca hiçbir alarm çalmadı — mevcut alarmlar iş çıktısını (haber işleme, analiz) izliyordu, dış erişilebilirliği değil; worker haber işlemeye devam ettiği için pipeline "sağlıklı"ydı.
 
+### 16 Aralık 2026 — Dependabot birikintisi tek deploy'da + TLS gauge NaN
+
+- **Alınanlar (17 PR):** fastapi 0.162.0, pydantic 2.14.2, pydantic-settings 2.16.2, aiokafka 0.15.0, websockets 17.3, sentence-transformers 6.2.0, sentry-sdk alt sınırı 2.73.0, pytest 9.2.0, pytest-asyncio 1.4.1; frontend next 16.5, react/react-dom 19.3.1, posthog-js, @playwright/test 1.66, @types/node, autoprefixer, postcss (lockfile tek `npm install` ile).
+- **Alınmayanlar (bilerek):** tailwind 4 (#250), SQLAlchemy 2.1 (#232, psycopg v3 geçişi gerekir).
+- `sentry-sdk` aralıklı pinli olduğu için 3.x zaten kuruluyordu; 3.x `[fastapi]` extra'sını kaldırdı (pip uyarısı, entegrasyon otomatik).
+- `nexstream_tls_cert_days_remaining` ilk ölçümden önce 0 yerine NaN (deploy sonrası ~2 dk "0 gün kaldı" görünüyordu).
+- Doğrulama: pytest 1295 yeşil, `next build` temiz, unit 8/8, mobil Playwright 120/120.
+
 ## PRODUCTION DEPLOYMENT NOTLARI — ilk deployment tarihçesi (v1.6+)
 
 Güncel/canlı deployment komutları için `CLAUDE.md`'nin "PRODUCTION DEPLOYMENT

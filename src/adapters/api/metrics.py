@@ -115,8 +115,11 @@ article_fetch_seconds = Histogram(
 # -1 = sertifika doğrulanamadı (süresi dolmuş/isim uyuşmuyor).
 tls_cert_days_remaining = Gauge(
     "nexstream_tls_cert_days_remaining",
-    "Days until the TLS certificate served by nginx expires (-1 = invalid)",
+    "Days until the TLS certificate served by nginx expires (-1 = invalid, NaN = not measured yet)",
 )
+# Gauge'un varsayılanı 0 — ilk ölçümden önce "0 gün kaldı" diye okunurdu. NaN,
+# "henüz ölçülmedi" demektir; Grafana'nın `lt 14` koşulu NaN için tetiklenmez.
+tls_cert_days_remaining.set(float("nan"))
 
 tls_probe_failures_total = Counter(
     "nexstream_tls_probe_failures_total",

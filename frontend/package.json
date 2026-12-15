@@ -10,18 +10,18 @@
     "test:unit": "node --test lib/*.test.ts"
   },
   "dependencies": {
-    "next": "^16.4.0",
-    "posthog-js": "^1.438.7",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0"
+    "next": "^16.5.2",
+    "posthog-js": "^1.462.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@playwright/test": "^1.64.0",
-    "@types/node": "^26.6.5",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "autoprefixer": "^10.6.1",
-    "postcss": "^8.5.29",
+    "autoprefixer": "^10.7.1",
+    "postcss": "^8.5.35",
     "tailwindcss": "^3.4.1",
     "typescript": "^5"
   }
