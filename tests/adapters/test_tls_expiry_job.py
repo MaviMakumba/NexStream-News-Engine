@@ -8,6 +8,8 @@ import asyncio
 import datetime
 import socket
 import ssl
+import subprocess
+import sys
 import threading
 from unittest.mock import patch
 
@@ -158,6 +160,18 @@ def test_job_connection_failure_keeps_gauge_counts_and_retries_soon():
     assert metrics.tls_probe_failures_total._value.get() == before + 1
     assert sleeps == [tls_expiry_job.settings.tls_probe_retry_seconds]
     assert tls_expiry_job.settings.tls_probe_retry_seconds < tls_expiry_job.settings.tls_probe_interval_seconds
+
+
+def test_gauge_reports_not_measured_until_first_probe():
+    """Deploy sonrası ilk ölçüme kadar (nginx app'ten sonra açılır) metrik 0 değil
+    NaN olmalı — 0, "sertifika bitti" diye okunur."""
+    # Taze süreç: bu süreçteki gauge'u diğer testler zaten set etti.
+    code = (
+        "import math; from src.adapters.api import metrics as m; "
+        "print(math.isnan(m.tls_cert_days_remaining._value.get()))"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "True"
 
 
 def test_job_disabled_without_probe_host():
