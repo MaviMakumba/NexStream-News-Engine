@@ -4,7 +4,7 @@
 kullanan modüle import et (tek doğruluk noktası).
 """
 
-from prometheus_client import Counter, Histogram
+from prometheus_client import Counter, Gauge, Histogram
 
 articles_processed_total = Counter(
     "nexstream_articles_processed_total",
@@ -107,4 +107,18 @@ article_fetch_seconds = Histogram(
     "nexstream_article_fetch_seconds",
     "Article full-text fetch duration in seconds",
     buckets=[0.25, 0.5, 1.0, 2.0, 3.0, 4.0, 6.0],
+)
+
+# 16 Ara 2026 — nginx yenilenmiş sertifikayı reload etmediği için süresi dolmuş
+# sertifika sundu, site ~5 gün 526 verdi ve hiçbir alarm çalmadı. Ölçüm nginx'in
+# SUNDUĞU sertifikadan yapılır (disk değil) — bkz. scheduling/tls_expiry_job.py.
+# -1 = sertifika doğrulanamadı (süresi dolmuş/isim uyuşmuyor).
+tls_cert_days_remaining = Gauge(
+    "nexstream_tls_cert_days_remaining",
+    "Days until the TLS certificate served by nginx expires (-1 = invalid)",
+)
+
+tls_probe_failures_total = Counter(
+    "nexstream_tls_probe_failures_total",
+    "TLS certificate probes that could not connect to nginx",
 )

@@ -252,6 +252,16 @@ class Settings(BaseSettings):
     # KVKK gereği sonsuz tutulmaz (13 Eyl 2026). 0 = temizleme kapalı.
     security_events_retention_days: int = 90
 
+    # ── TLS sertifika izleme (16 Ara 2026) ──────────────────────────────────
+    # nginx'in SUNDUĞU sertifikanın kalan gününü ölçer (bkz. tls_expiry_job.py).
+    # Boş = kapalı (dev'de nginx yok); prod compose `nginx` verir. SNI adı
+    # FRONTEND_URL'nin host'undan türetilir.
+    tls_probe_host: str = ""
+    tls_probe_port: int = 443
+    tls_probe_interval_seconds: int = 6 * 3600
+    tls_probe_retry_seconds: int = 120   # bağlantı hatasında (nginx henüz açılmadı)
+    tls_probe_timeout_seconds: float = 10.0
+
     # ── Ham veri export (v1.16, Enterprise özelliği) ────────────────────────
     # Tek istekte döndürülen üst satır sınırı — runaway sorgudan/yanıttan korur.
     export_max_rows: int = 20000

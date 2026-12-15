@@ -1541,6 +1541,15 @@ Kalan sınır: Groq `gpt-oss-120b` TPM limiti 8000 — soru ≈2K token + sorgu 
 - **Bulunan tuzak:** Playwright `fullPage: true` ekran görüntüsü dokunmatik emülasyonu geçici düşürüyor → mobilde `pointer: coarse` boşlukları kaybolup içerik ölçülen konumdan ~110 px kayıyordu (önce `isMobile` sanıldı, ölçülen kutuları sayfaya çizerek kanıtlandı). Çözüm: görünümü büyütüp normal görüntü (`tallViewport`).
 - CI: yalnız `promo/**` değişen main push'ları test/deploy tetiklemez (`paths-ignore`).
 
+### 16 Aralık 2026 — Süresi dolmuş TLS sertifikası: site ~5 gün Cloudflare 526 verdi
+
+- **Belirti:** `https://nexstreamnews.com` → 526 (Invalid SSL certificate). EC2 status ok, 16 container'ın hepsi `running`, restart/OOM yok, disk %31, load 0.07 — "çökme" değil.
+- **Kök neden:** certbot sertifikayı 11 Kasım'da diskte doğru yeniledi (`fullchain4.pem`, bitiş 9 Şub 2027), ama nginx sertifikayı yalnız açılışta/reload'da okur. nginx 25 Ekim'den (son deploy, #226) beri yeniden başlamamıştı → hafızadaki eski sertifikayı (bitiş **11 Ara 20:23 UTC**) sunmaya devam etti. Sunucunun kendi `localhost:443`'ünden `openssl s_client` ile sunulan sertifika ↔ diskteki dosya karşılaştırılarak bulundu.
+- **Neden daha önce olmadı:** her deploy `restart nginx` yapıyordu; yenilemeler hep bir deploy'a denk gelmişti. "Yenile ama nginx'e haber verme" açığı Temmuz'daki ilk kurulumdan beri vardı, 7 haftalık deploy'suz dönem ortaya çıkardı.
+- **Acil düzeltme:** `docker exec nexstream_nginx nginx -t && ... nginx -s reload` (kesintisiz) → 200.
+- **Kalıcı:** (1) nginx compose `command`'ı 6 saatte bir `nginx -s reload` yapar (certbot ayrı container, deploy-hook ile sinyal gönderemez); `worker_shutdown_timeout 60s` açık WebSocket'lerin eski worker'ları süresiz yaşatmasını önler. (2) `tls_expiry_job` app'ten nginx'e TLS ile bağlanıp SUNULAN sertifikanın kalan gününü `nexstream_tls_cert_days_remaining`'e yazar (doğrulanamazsa -1); Grafana alert'i < 14 gün → critical. Diskteki dosyaya bakan bir kontrol bu olayı yakalamazdı.
+- **Ders:** 5 gün boyunca hiçbir alarm çalmadı — mevcut alarmlar iş çıktısını (haber işleme, analiz) izliyordu, dış erişilebilirliği değil; worker haber işlemeye devam ettiği için pipeline "sağlıklı"ydı.
+
 ## PRODUCTION DEPLOYMENT NOTLARI — ilk deployment tarihçesi (v1.6+)
 
 Güncel/canlı deployment komutları için `CLAUDE.md`'nin "PRODUCTION DEPLOYMENT

@@ -47,6 +47,7 @@ from src.adapters.notifications.websocket_notifier import WebSocketNotifier
 from src.adapters.notifications.email_adapter import get_email_adapter, ConsoleEmailAdapter, SmtpEmailAdapter
 from src.adapters.scheduling.newsletter_job import run_newsletter_job
 from src.adapters.scheduling.retention_job import run_retention_job
+from src.adapters.scheduling.tls_expiry_job import run_tls_expiry_job
 from src.dependencies import set_message_publisher, get_search_repository, set_notifier
 
 setup_logging()
@@ -156,12 +157,15 @@ async def lifespan(app: FastAPI):
     retention_task = asyncio.create_task(run_retention_job())
     log.info("Retention job başlatıldı.")
 
+    tls_expiry_task = asyncio.create_task(run_tls_expiry_job())
+
     yield
 
     broadcast_task.cancel()
     newsletter_task.cancel()
     retention_task.cancel()
-    for task in (broadcast_task, newsletter_task, retention_task):
+    tls_expiry_task.cancel()
+    for task in (broadcast_task, newsletter_task, retention_task, tls_expiry_task):
         try:
             await task
         except asyncio.CancelledError:
