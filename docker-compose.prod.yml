@@ -12,6 +12,14 @@ services:
     image: nginx:alpine
     container_name: nexstream_nginx
     restart: always
+    # 16 Ara 2026: certbot sertifikayı diskte yeniliyor ama nginx onu YALNIZ
+    # açılışta/reload'da okur — deploy olmayan 7 hafta boyunca nginx eski
+    # sertifikayı hafızada tuttu, süresi dolunca site ~5 gün 526 verdi. Bu döngü
+    # 6 saatte bir `nginx -s reload` yapar (zarif: eski worker'lar mevcut
+    # bağlantıları bitirir; config bozuksa reload reddedilir, eski config çalışmaya
+    # devam eder). Certbot ayrı container'da olduğu için deploy-hook ile nginx'e
+    # sinyal gönderemez — bu yüzden periyodik reload.
+    command: "/bin/sh -c 'while :; do sleep 6h & wait $${!}; nginx -s reload; done & exec nginx -g \"daemon off;\"'"
     ports:
       - "80:80"
       - "443:443"
@@ -109,6 +117,10 @@ services:
       # v2.1: owner rolü — sadece app'te gerekli (route-level yetki kontrolü burada yapılır)
       - OWNER_EMAILS=${OWNER_EMAILS:-}
       - REDIS_URL=redis://redis:6379/0
+      # 16 Ara 2026: nginx'in sunduğu sertifikanın kalan gününü ölçer
+      # (nexstream_tls_cert_days_remaining, Grafana alert < 14 gün). SNI adı
+      # FRONTEND_URL'den türetilir.
+      - TLS_PROBE_HOST=nginx
       # v1.12: şifre sıfırlama maili. FRONTEND_URL gerçek domain ile set edilmeli,
       # yoksa reset linki yanlışlıkla localhost:3000'e gider!
       # v2.1: EMAIL_PROVIDER=auto ise SMTP kimlikleri doluysa SMTP, yoksa Resend,

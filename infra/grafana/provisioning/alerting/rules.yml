@@ -104,3 +104,52 @@ groups:
           severity: warning
         annotations:
           summary: "Son 15 dakikada 5'ten fazla haber analizi TÜM analyzer'ları (Groq + varsa HF yedeği) atlayıp nötr varsayılana düştü — Groq API key geçersiz/kota bitmiş olabilir ya da (18 Ağustos 2026'da olduğu gibi) kullanılan model Groq tarafından kaldırılmış olabilir. GET https://api.groq.com/openai/v1/models ile model listesini kontrol et."
+
+      # 16 Ara 2026: certbot sertifikayı yeniledi ama nginx reload görmediği
+      # için eski sertifikayı sunmaya devam etti; süresi dolunca site ~5 gün
+      # Cloudflare 526 verdi ve HİÇBİR alarm çalmadı. Metrik nginx'in SUNDUĞU
+      # sertifikadan ölçülür (bkz. src/adapters/scheduling/tls_expiry_job.py);
+      # -1 = sertifika doğrulanamıyor (zaten dolmuş) → o da bu eşiğin altında.
+      # Normalde certbot 30 gün kala yeniler, nginx 6 saatte bir reload eder —
+      # 14 günün altı "yenileme zinciri kopmuş" demektir.
+      - uid: nexstream-tls-cert-expiring
+        title: "TLS sertifikasının bitmesine 14 günden az kaldı"
+        condition: C
+        for: 1h
+        data:
+          - refId: A
+            datasourceUid: PBFA97CFB590B2093
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            model:
+              refId: A
+              expr: min(nexstream_tls_cert_days_remaining)
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: C
+            datasourceUid: "__expr__"
+            relativeTimeRange:
+              from: 0
+              to: 0
+            model:
+              refId: C
+              type: classic_conditions
+              datasource:
+                type: __expr__
+                uid: "__expr__"
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [14]
+                  operator:
+                    type: and
+                  query:
+                    params: ["A"]
+                  reducer:
+                    type: last
+                  type: query
+        labels:
+          severity: critical
+        annotations:
+          summary: "nginx'in sunduğu TLS sertifikasının bitmesine 14 günden az kaldı (-1 = zaten geçersiz, site Cloudflare 526 veriyor olabilir). Önce diskteki sertifikaya bak: `docker logs nexstream_certbot --tail 30` (yenilendi mi?). Diskte yeniyse nginx reload görmemiştir: `docker exec nexstream_nginx nginx -t && docker exec nexstream_nginx nginx -s reload`."

@@ -149,3 +149,32 @@ def test_loki_log_hygiene():
     assert opts["max-size"] and opts["max-file"]
     with open("infra/loki/loki-config.yml", "r", encoding="utf-8") as f:
         assert yaml.safe_load(f)["server"]["log_level"] == "warn"
+
+
+def test_nginx_periodically_reloads_to_pick_up_renewed_certs():
+    """16 Ara 2026: certbot sertifikayı 11 Kas'ta diskte yeniledi ama nginx 25 Eki'den
+    beri reload görmediği için eski sertifikayı sundu; 11 Ara'da doldu, site ~5 gün
+    Cloudflare 526 verdi. nginx kendini periyodik reload etmeli (certbot ayrı
+    container, deploy-hook ile sinyal gönderemez) ve ana süreç nginx olarak kalmalı."""
+    command = _compose("docker-compose.prod.yml")["services"]["nginx"]["command"]
+    assert "nginx -s reload" in command
+    assert re.search(r"sleep \d+h", command)
+    assert 'exec nginx -g "daemon off;"' in command
+
+
+def test_nginx_bounds_old_worker_lifetime_after_reload():
+    """Periyodik reload + açık WebSocket'ler = eski worker'lar süresiz birikir."""
+    assert re.search(r"^worker_shutdown_timeout\s+\d+s;", _read("infra/nginx/nginx.conf"), re.M)
+
+
+def test_tls_expiry_probe_enabled_in_prod_and_alerted():
+    """Sunulan sertifikanın süresi ölçülmeli ve Grafana alarmı olmalı — 5 günlük
+    kesintide hiçbir alarm çalmamıştı."""
+    env = _compose("docker-compose.prod.yml")["services"]["app"]["environment"]
+    assert "TLS_PROBE_HOST=nginx" in env
+    rules = yaml.safe_load(_read("infra/grafana/provisioning/alerting/rules.yml"))
+    tls_rules = [
+        r for g in rules["groups"] for r in g["rules"]
+        if any("nexstream_tls_cert_days_remaining" in str(d["model"].get("expr", "")) for d in r["data"])
+    ]
+    assert tls_rules, "nexstream_tls_cert_days_remaining için alert kuralı yok"
