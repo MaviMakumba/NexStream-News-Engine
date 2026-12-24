@@ -1,35 +1,35 @@
-fastapi==0.162.0
-uvicorn==0.54.0
+fastapi==0.168.4
+uvicorn==0.58.0
 # uvicorn[standard] DEĞİL — bilinçli minimal seçim (o extras httptools/uvloop/
 # watchfiles de getirir). /ws/feed'in ASGI seviyesinde çalışması için gereken
 # TEK şey websockets (veya wsproto); 18 Ağu 2026'da prod'da bulundu: bu paket
 # hiç pinlenmemişti, o yüzden canlı WebSocket hep sessizce 404 veriyordu — local
 # venv'de google-genai (Gemini döneminden kalma, requirements.txt'te YOK) onu
 # transitive getirdiği için sorun hiç fark edilmemişti.
-websockets==17.3
-sqlalchemy==2.0.52
+websockets==17.4
+sqlalchemy==2.0.59
 psycopg2-binary==2.9.13
-pydantic==2.14.2
-pydantic-settings==2.16.2
+pydantic==2.14.4
+pydantic-settings==2.16.4
 python-dotenv==1.2.4
 requests==2.34.2
-httpx==0.28.1
+httpx==0.29.0
 beautifulsoup4==4.15.0
-lxml==6.1.3
+lxml==6.2.1
 aiokafka==0.15.0
-apscheduler==3.11.3
+apscheduler==3.11.4
 chromadb-client==1.5.9
 # sentence-transformers BURADA YOK: model ayrı `embedder` servisinde tek kopya
 # duruyor (requirements-embedder.txt). app/worker embedding'i HTTP ile soruyor,
 # bu yüzden torch da kurulmuyor. httpx AŞAĞIDA KALMALI — HttpEmbedderAdapter onu
 # kullanıyor.
 slowapi==0.1.10
-prometheus-client==0.26.0
-prometheus-fastapi-instrumentator==8.1.0
+prometheus-client==0.27.0
+prometheus-fastapi-instrumentator==8.1.1
 feedgen==1.0.0
-email-validator>=2.3.0
-bcrypt>=5.0.0
-stripe>=16.0.0
-redis>=8.1.0
-sentry-sdk[fastapi]>=2.73.0
-pywebpush>=2.5.0
+email-validator==2.4.0
+bcrypt==5.1.0
+stripe==17.2.0
+redis==8.2.1
+sentry-sdk==3.1.0
+pywebpush==2.5.0
