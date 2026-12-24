@@ -284,3 +284,34 @@ def test_welcome_mail_only_for_new_subscribers(app_client, previous, frequency, 
         app.dependency_overrides.clear()
     assert res.status_code == 201
     assert mail.return_value.send_welcome.called is sent
+
+
+# ── Mail yağmuru ve anonim kota sınırı ───────────────────────────────────────
+
+def test_reset_mails_stop_after_the_hourly_limit_with_the_same_answer(app_client):
+    from datetime import datetime, timezone
+    from src.domain.models.user import User
+    user = User(id=7, email="a@example.com", password_hash="x", is_active=True, created_at=datetime.now(timezone.utc))
+    with patch("src.adapters.api.routers.auth_router.UserRepository") as repo_cls, \
+         patch("src.adapters.api.routers.auth_router.get_email_adapter") as adapter:
+        repo_cls.return_value.get_by_email.return_value = user
+        answers = []
+        for sent in (0, 4):
+            repo_cls.return_value.count_recent_reset_tokens.return_value = sent
+            r = app_client.post("/auth/forgot-password", json={"email": user.email})
+            answers.append((r.status_code, r.json()))
+    assert answers[0] == answers[1]
+    assert adapter.return_value.send_password_reset.call_count == 1
+
+
+def test_query_expansion_stops_at_its_budget_and_does_not_cache_the_refusal():
+    from src.adapters.analysis.caching_query_expander import CachingQueryExpander
+    from src.adapters.analysis.token_budget import RollingBudget
+    inner, cache = MagicMock(), MagicMock()
+    inner.expand.return_value = ["x"]
+    cache.get.return_value = None
+    expander = CachingQueryExpander(inner, cache, RollingBudget(1))
+    assert expander.expand("bir") == ["x"]
+    assert expander.expand("iki") == []
+    assert inner.expand.call_count == 1
+    assert cache.set.call_count == 1

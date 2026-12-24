@@ -233,6 +233,7 @@ class Settings(BaseSettings):
     # false → sorgu genişletme komple kapanır; worker/haber analizi etkilenmez,
     # sadece arama eski (genişletmesiz) haline döner.
     search_query_expansion_enabled: bool = True
+    search_query_expansion_daily_budget: int = 10   # süreç başına; gpt-oss-120b hakkı 100 istek/gün ve "Soru Sor" ile ortak
 
     # ── RAG soru-cevap (roadmap #13) ────────────────────────────────────────
     # Kanıt kapısı eşiği: hybrid_search/get_story_cluster skoru bu değerin

@@ -19,6 +19,7 @@ from src.infrastructure.config.database import SessionLocal
 from src.infrastructure.config.settings import settings
 from src.infrastructure.logging.logger import setup_logging
 from src.infrastructure.observability.sentry import init_sentry
+from src.adapters.api.metrics import analysis_pending
 from src.adapters.repositories.news_repository import NewsRepository
 from src.adapters.repositories.subscriber_repository import SubscriberRepository
 from src.adapters.repositories.push_subscription_repository import PushSubscriptionRepository
@@ -97,7 +98,9 @@ async def _process(scraper):
 def _pending_count() -> int:
     db = SessionLocal()
     try:
-        return NewsRepository(db).count_unanalyzed()
+        pending = NewsRepository(db).count_unanalyzed()
+        analysis_pending.set(pending)
+        return pending
     finally:
         db.close()
 

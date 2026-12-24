@@ -18,7 +18,7 @@ COPY requirements.txt .
 # indirilen byte arttıkça rastgele bozulma ("PACKAGES DO NOT MATCH THE HASHES")
 # riski büyüyordu. --retries/--timeout ise tekil ağ hatalarını kendi içinde toparlar.
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --retries 10 --timeout 120 -r requirements.txt
+    pip install --retries 10 --timeout 120 --upgrade "setuptools>=82" "wheel>=0.46.2" -r requirements.txt
 
 # 5. Non-root kullanıcı (güvenlik denetimi): container escape sınıfı bir zafiyet
 # çıkarsa root-in-container host'ta root'a çok daha kısa bir yol demek.

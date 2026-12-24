@@ -20,6 +20,9 @@ logger = logging.getLogger(__name__)
 # cache'siz ortamda her istekte log basmasın diye uyarı bir kez verilir.
 _no_cache_warning_logged = False
 
+# Süreç başına (prod'da 2 worker) 24 saatlik sorgu genişletme hakkı.
+_expansion_budget = RollingBudget(settings.search_query_expansion_daily_budget)
+
 
 def _split_models(csv: str) -> list[str]:
     return [m.strip() for m in csv.split(",") if m.strip()]
@@ -64,7 +67,7 @@ def build_query_expander(cache: CachePort) -> Optional[QueryExpansionPort]:
             _no_cache_warning_logged = True
         return None
 
-    return CachingQueryExpander(GroqQueryExpander(), cache)
+    return CachingQueryExpander(GroqQueryExpander(), cache, _expansion_budget)
 
 
 def build_question_answerer() -> QuestionAnsweringPort:

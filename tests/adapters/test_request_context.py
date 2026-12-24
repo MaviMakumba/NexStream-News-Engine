@@ -34,8 +34,8 @@ def _app():
 
 def test_client_ip_prefers_x_real_ip_set_by_nginx():
     c = TestClient(_app())
-    r = c.get("/who", headers={"X-Real-IP": "78.186.147.254", "X-Forwarded-For": "1.2.3.4, 5.6.7.8"})
-    assert r.json()["ip"] == "78.186.147.254"
+    r = c.get("/who", headers={"X-Real-IP": "203.0.113.10", "X-Forwarded-For": "1.2.3.4, 5.6.7.8"})
+    assert r.json()["ip"] == "203.0.113.10"
 
 
 def test_client_ip_falls_back_to_connection_address_without_header():

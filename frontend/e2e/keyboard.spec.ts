@@ -27,7 +27,7 @@ for (const [route, authed] of [["/", false], ["/auth/login", false], ["/auth/reg
         return out;
       });
       let p = await measure();
-      if (p?.length) { await page.waitForTimeout(400); p = await measure(); } // kaydırma/menü animasyonu bitsin
+      for (let t = 0; p?.length && t < 6; t++) { await page.waitForTimeout(400); p = await measure(); } // kaydırma/menü animasyonu bitsin
       p?.forEach((x) => problems.add(x));
     }
     expect([...problems]).toEqual([]);

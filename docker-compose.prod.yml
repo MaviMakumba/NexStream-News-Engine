@@ -10,6 +10,9 @@ services:
   # ─── REVERSE PROXY ─────────────────────────────────────────────
   nginx:
     image: nginx:alpine
+    # Erişim/yedek kayıtları Loki'ye gitsin (7 gün); container yenilenince kaybolmasın.
+    labels:
+      logging: "promtail"
     container_name: nexstream_nginx
     restart: always
     # 16 Ara 2026: certbot sertifikayı diskte yeniliyor ama nginx onu YALNIZ
@@ -61,6 +64,7 @@ services:
   # ─── FASTAPI APP ───────────────────────────────────────────────
   app:
     image: ghcr.io/mavimakumba/nexstream-backend:${IMAGE_TAG:-main}
+    security_opt: ["no-new-privileges:true"]
     build: .
     container_name: nexstream_engine
     restart: always
@@ -141,6 +145,9 @@ services:
       - EMBEDDER_URL=http://embedder:8000
       # v2.4: hata takibi — boş bırakılırsa init_sentry() no-op kalır.
       - SENTRY_DSN=${SENTRY_DSN:-}
+      - UNSUBSCRIBE_TOKEN_SECRET=${UNSUBSCRIBE_TOKEN_SECRET:-}
+      - SOURCE_DAILY_CAPS=${SOURCE_DAILY_CAPS:-}
+      - RAG_FETCH_ENABLED=${RAG_FETCH_ENABLED:-true}
       - SENTRY_TRACES_SAMPLE_RATE=${SENTRY_TRACES_SAMPLE_RATE:-0.05}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
@@ -231,6 +238,7 @@ services:
   # ─── WORKER ────────────────────────────────────────────────────
   worker:
     image: ghcr.io/mavimakumba/nexstream-backend:${IMAGE_TAG:-main}
+    security_opt: ["no-new-privileges:true"]
     build: .
     container_name: nexstream_worker
     restart: always
@@ -280,6 +288,9 @@ services:
       - EMBEDDER_URL=http://embedder:8000
       # v2.4: hata takibi — boş bırakılırsa init_sentry() no-op kalır.
       - SENTRY_DSN=${SENTRY_DSN:-}
+      - UNSUBSCRIBE_TOKEN_SECRET=${UNSUBSCRIBE_TOKEN_SECRET:-}
+      - SOURCE_DAILY_CAPS=${SOURCE_DAILY_CAPS:-}
+      - RAG_FETCH_ENABLED=${RAG_FETCH_ENABLED:-true}
       - SENTRY_TRACES_SAMPLE_RATE=${SENTRY_TRACES_SAMPLE_RATE:-0.05}
       # v2.5: web push bildirimleri — boşsa build_web_push() None döner,
       # NewsService push adımını tamamen atlar (diğer opsiyonel entegrasyonlarla aynı desen).
@@ -308,6 +319,7 @@ services:
   # embedding'i buraya HTTP ile soruyor. Sadece backend ağında, dışarı kapalı.
   embedder:
     image: ghcr.io/mavimakumba/nexstream-embedder:${IMAGE_TAG:-main}
+    security_opt: ["no-new-privileges:true"]
     build:
       context: .
       dockerfile: Dockerfile.embedder
@@ -336,6 +348,7 @@ services:
   # ─── SCHEDULER ────────────────────────────────────���────────────
   scheduler:
     image: ghcr.io/mavimakumba/nexstream-scheduler:${IMAGE_TAG:-main}
+    security_opt: ["no-new-privileges:true"]
     build:
       context: .
       dockerfile: Dockerfile.light
@@ -369,6 +382,7 @@ services:
   # ─── FRONTEND (Next.js) ────────────────────────────────────────
   frontend:
     image: ghcr.io/mavimakumba/nexstream-frontend:${IMAGE_TAG:-main}
+    security_opt: ["no-new-privileges:true"]
     build:
       context: ./frontend
       dockerfile: Dockerfile
@@ -457,7 +471,7 @@ services:
 
   # ─── PROMETHEUS ────────────────────────────────────────────────
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.17.0
     container_name: nexstream_prometheus
     restart: always
     volumes:
@@ -482,7 +496,7 @@ services:
 
   # ─── GRAFANA ───────────────────────────────────────────────────
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:13.4.1
     container_name: nexstream_grafana
     restart: always
     environment:
@@ -527,7 +541,7 @@ services:
 
   # ─── LOKI ──────────────────────────────────────────────────────
   loki:
-    image: grafana/loki:latest
+    image: grafana/loki:3.7.11
     container_name: nexstream_loki
     restart: always
     volumes:
@@ -551,7 +565,7 @@ services:
 
   # ─── PROMTAIL ──────────────────────────────────────────────────
   promtail:
-    image: grafana/promtail:latest
+    image: grafana/promtail:3.6.8
     container_name: nexstream_promtail
     restart: always
     volumes:
@@ -570,6 +584,9 @@ services:
   # ─── BACKUP ────────────────────────────────────────────────────
   backup:
     image: ghcr.io/mavimakumba/nexstream-backup:${IMAGE_TAG:-main}
+    # Erişim/yedek kayıtları Loki'ye gitsin (7 gün); container yenilenince kaybolmasın.
+    labels:
+      logging: "promtail"
     build: ./infra/backup
     container_name: nexstream_backup
     restart: always

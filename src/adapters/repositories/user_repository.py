@@ -232,6 +232,16 @@ class UserRepository(UserRepositoryPort):
         self.db.query(UserSessionORM).filter(UserSessionORM.user_id == user_id).delete()
         self.db.commit()
 
+    def _recent_count(self, orm, user_id: int, window: timedelta) -> int:
+        since = datetime.now(timezone.utc) - window
+        return self.db.query(orm).filter(orm.user_id == user_id, orm.created_at >= since).count()
+
+    def count_recent_reset_tokens(self, user_id: int, window: timedelta) -> int:
+        return self._recent_count(PasswordResetTokenORM, user_id, window)
+
+    def count_recent_verification_tokens(self, user_id: int, window: timedelta) -> int:
+        return self._recent_count(EmailVerificationTokenORM, user_id, window)
+
     # ── Şifre sıfırlama ────────────────────────────────────────────────────
 
     def create_reset_token(self, reset_token: PasswordResetToken) -> PasswordResetToken:

@@ -76,6 +76,11 @@ class VerifyEmailRequest(BaseModel):
 
 # ── Yardımcılar ────────────────────────────────────────────────────────────────
 
+# IP limiti tek başına yetmez: birçok IP'den aynı kutu mail yağmuruna tutulabilir.
+_MAIL_WINDOW = timedelta(hours=1)
+_MAX_MAILS_PER_WINDOW = 4
+
+
 def _make_token() -> str:
     """Kriptografik rastgele oturum token'ı (URL-safe, 43 karakter)."""
     return secrets.token_urlsafe(32)
@@ -191,7 +196,7 @@ def register(request: Request, req: RegisterRequest, response: Response, db: Ses
     # E-posta normalize edilir (strip + lowercase) — hem uniqueness kontrolünden
     # hem de kaydedilen değerden ÖNCE. has_owner_role/has_admin_role (auth_utils)
     # OWNER_EMAILS/ADMIN_EMAILS karşılaştırmasını hep lowercase yapıyor; burada
-    # normalize edilmezse case-variant bir kayıt (örn. "Erenk897@gmail.com")
+    # normalize edilmezse case-variant bir kayıt (örn. "Ali@Example.com")
     # case-sensitive uniqueness/DB lookup'ı atlatıp bootstrap listesiyle eşleşip
     # owner/admin ayrıcalığı kazanabilirdi (güvenlik denetimi).
     normalized_email = req.email.strip().lower()
@@ -294,7 +299,10 @@ def forgot_password(request: Request, req: ForgotPasswordRequest, db: Session = 
     user = repo.get_by_email(req.email)
     record_security_event(db, request, EventCategory.AUTH, EventType.PASSWORD_RESET_REQUESTED,
                           email=req.email, user_id=user.id if user else None)
-    if user and user.is_active:
+    if user and user.is_active and repo.count_recent_reset_tokens(user.id, _MAIL_WINDOW) >= _MAX_MAILS_PER_WINDOW:
+        # Yanıt aynı kalır; farklı olsaydı adresin kayıtlı olduğunu ele verirdi.
+        logger.warning("Şifre sıfırlama maili sınırı doldu: user_id=%s", user.id)
+    elif user and user.is_active:
         token = _make_token()
         expires_at = datetime.now(timezone.utc) + timedelta(minutes=settings.password_reset_ttl_minutes)
         repo.create_reset_token(PasswordResetToken(user_id=user.id, token=token, expires_at=expires_at))
@@ -359,6 +367,8 @@ def resend_verification(
     if user.email_verified:
         return {"message": "Email already verified"}
     repo = UserRepository(db)
+    if repo.count_recent_verification_tokens(user.id, _MAIL_WINDOW) >= _MAX_MAILS_PER_WINDOW:
+        raise HTTPException(status_code=429, detail="Too many verification emails")
     _send_verification_email(repo, user, req.language)
     logger.info("Doğrulama e-postası yeniden gönderildi: %s", user.email)
     return {"message": "Verification email sent"}

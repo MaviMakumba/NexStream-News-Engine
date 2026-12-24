@@ -228,7 +228,7 @@ Frontend: `npx tsc --noEmit` (frontend container çalışırken host'ta
 Canlı doğrulama (deploy sonrası, **iş çıktısıyla**):
 
 1. Sahip hesabıyla giriş → rozet "Kurucu", banner yok, export/WS açık
-2. `boeingb747.800@gmail.com` gibi ikinci bir adrese gerçek kayıt → doğrulama
+2. `[e-posta gizlendi]` gibi ikinci bir adrese gerçek kayıt → doğrulama
    maili **gerçekten kutuya düştü mü**
 3. Linke tıkla → `email_verified=true`
 4. Admin panelinde rol matrisinin beklendiği gibi kısıtlandığı

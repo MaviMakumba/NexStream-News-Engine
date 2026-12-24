@@ -1,40 +1,46 @@
 version: 2
+# Küçük güncellemeler ekosistem başına TEK PR'da toplanır (ayrı ayrı 18 PR birikmişti).
 updates:
-  # Backend (pip) — kök dizindeki requirements*.txt (requirements.txt +
-  # requirements-light.txt / scheduler container'ı) otomatik taranır.
+  # requirements*.txt (backend, scheduler, embedder)
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 10
-    labels:
-      - "dependencies"
-      - "backend"
+      interval: "monthly"
+    groups:
+      backend:
+        update-types: ["minor", "patch"]
+    ignore:
+      # 2.1 psycopg v3 ister — ayrı bir geçiş işi.
+      - dependency-name: "sqlalchemy"
+        versions: [">=2.1"]
+    labels: ["dependencies", "backend"]
     commit-message:
       prefix: "chore(deps)"
 
-  # Frontend (npm)
   - package-ecosystem: "npm"
     directory: "/frontend"
     schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 10
-    labels:
-      - "dependencies"
-      - "frontend"
+      interval: "monthly"
+    groups:
+      frontend:
+        update-types: ["minor", "patch"]
+    ignore:
+      # Bilinçli kapsam dışı (bkz. CLAUDE.md "Dependabot").
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "tailwindcss"
+        update-types: ["version-update:semver-major"]
+    labels: ["dependencies", "frontend"]
     commit-message:
       prefix: "chore(deps)"
 
-  # GitHub Actions workflow'ları
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
-    labels:
-      - "dependencies"
-      - "ci"
+      interval: "monthly"
+    groups:
+      actions:
+        patterns: ["*"]
+    labels: ["dependencies", "ci"]
     commit-message:
       prefix: "chore(deps)"

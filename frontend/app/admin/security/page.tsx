@@ -111,7 +111,7 @@ export default function AdminSecurityPage() {
         <div style={{ flex: "1 1 160px" }}>
           <label className="label">{t.securityFilterIp}</label>
           <input value={ip} onChange={(e) => setIp(e.target.value)} className="input"
-                 onKeyDown={(e) => e.key === "Enter" && load()} placeholder="78.186.147.254" />
+                 onKeyDown={(e) => e.key === "Enter" && load()} placeholder="203.0.113.10" />
         </div>
         <div style={{ flex: "1 1 180px" }}>
           <label className="label">{t.securityFilterEvent}</label>

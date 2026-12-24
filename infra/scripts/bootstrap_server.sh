@@ -95,7 +95,7 @@ fi
 [ -f infra/backup/rclone.conf ] || ( umask 077; cp infra/backup/rclone.conf.example infra/backup/rclone.conf )
 mkdir -p infra/nginx/ssl
 if [ ! -e infra/nginx/ssl/fullchain.pem ]; then
-  # Geçici sertifika: nginx sertifikasız açılmaz. Gerçeği DEPLOY.md §11 ile alınır.
+  # Geçici sertifika: nginx sertifikasız açılmaz. Gerçeği DEPLOY.md "Sertifika" ile alınır.
   openssl req -x509 -nodes -days 30 -newkey rsa:2048 -subj "/CN=$DOMAIN" \
     -keyout infra/nginx/ssl/privkey.pem -out infra/nginx/ssl/fullchain.pem 2>/dev/null
 fi

@@ -153,3 +153,45 @@ groups:
           severity: critical
         annotations:
           summary: "nginx'in sunduğu TLS sertifikasının bitmesine 14 günden az kaldı (-1 = zaten geçersiz, site Cloudflare 526 veriyor olabilir). Önce diskteki sertifikaya bak: `docker logs nexstream_certbot --tail 30` (yenilendi mi?). Diskte yeniyse nginx reload görmemiştir: `docker exec nexstream_nginx nginx -t && docker exec nexstream_nginx nginx -s reload`."
+
+      - uid: nexstream-analysis-backlog
+        title: "Analiz kuyruğu 3 saattir erimiyor"
+        condition: C
+        for: 3h
+        data:
+          - refId: A
+            datasourceUid: PBFA97CFB590B2093
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            model:
+              refId: A
+              expr: max(nexstream_analysis_pending)
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: C
+            datasourceUid: "__expr__"
+            relativeTimeRange:
+              from: 0
+              to: 0
+            model:
+              refId: C
+              type: classic_conditions
+              datasource:
+                type: __expr__
+                uid: "__expr__"
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [400]
+                  operator:
+                    type: and
+                  query:
+                    params: ["A"]
+                  reducer:
+                    type: last
+                  type: query
+        labels:
+          severity: warning
+        annotations:
+          summary: "400'den fazla haber analiz bekliyor (konu/duygu/özet boş görünür). Groq kotası model başına 100 istek/gün: `docker logs nexstream_worker | grep Groq` ile limit türüne bak."
