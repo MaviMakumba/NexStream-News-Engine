@@ -39,6 +39,32 @@ https://github.com/user-attachments/assets/74ce4ee6-1a78-40c0-8266-310e2377ca1c
 | **Dashboard** | **Semantic search** |
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Semantic search](docs/screenshots/search.png) |
 
+### How it works
+
+```mermaid
+flowchart LR
+    SCHED["Scheduler<br/>every 10 min"] --> TOPIC[("Redpanda")]
+    TOPIC --> WORKER["Worker<br/>28 RSS sources"]
+    WORKER --> DB[("PostgreSQL<br/>saved immediately")]
+    WORKER --> EMB["Embedder"] --> VEC[("ChromaDB")]
+    DB --> BATCH["Analysis loop<br/>8 articles per LLM call"]
+    BATCH --> GROQ["Groq model pool"] --> DB
+    DB --> FE["Next.js · Public API · RSS<br/>WebSocket · e-mail · push"]
+    VEC --> FE
+```
+
+### Engineering highlights
+
+- **An LLM outage cannot stop the feed.** Articles are saved first and analyzed later, eight per request, which
+  fits a day of up to 950 articles into a free quota of 100 requests per model.
+- **Answers need evidence.** Retrieval runs before the LLM; below a confidence threshold no call is made. Names in
+  the answer are checked against the source text.
+- **One embedding model, one service.** Moving it out of the API and worker cut their images from 1.55 GB to
+  516 MB and startup from over a minute to about 6 seconds.
+- **Boring deployments.** Reproducible images are built in CI, only changed services restart, and any of the last
+  three versions can be restored with one command.
+- **Traceable by design.** One request ID links the Nginx log, the application log and the security audit trail.
+
 ### Built with
 
 | Layer | Technology |
@@ -50,7 +76,7 @@ https://github.com/user-attachments/assets/74ce4ee6-1a78-40c0-8266-310e2377ca1c
 | Operations | Docker Compose, Nginx behind Cloudflare, Prometheus, Grafana, Loki |
 | Delivery | GitHub Actions builds images, deploys over SSH, checks the live site from outside |
 
-The code uses Hexagonal Architecture. Diagrams, scoring formulas, endpoints and settings are in
+The code follows Hexagonal Architecture (Ports & Adapters). Scoring formulas, endpoints and settings are in
 **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
 ### Run it locally
@@ -111,6 +137,20 @@ https://github.com/user-attachments/assets/a1fc5739-5060-4cec-b8d2-26f0b9fb5e50
 - **Takip:** günlük özet, anlık kelime uyarısı, web bildirimi, WebSocket ile canlı akış
 - **Açık API:** kişisel anahtar, sunucuda uygulanan Free / Pro / Enterprise sınırları, CSV ve JSON dışa aktarma
 - **Arayüz:** 10 tema, Türkçe ve İngilizce, telefona kurulabilir; telefon boyutlarında ve klavyeyle test edilir
+
+### Öne çıkan mühendislik kararları
+
+- **Yapay zeka dursa da haber akışı durmaz.** Haber önce kaydedilir, analiz sonradan sekizli gruplarla gelir. Böylece
+  günde 950 habere kadar, model başına 100 isteklik ücretsiz kotaya sığar.
+- **Kanıt yoksa cevap yok.** Önce haberler aranır; güven eşiği aşılmazsa yapay zekaya gidilmez. Cevaptaki isimler
+  kaynak metinle karşılaştırılır.
+- **Tek model, tek servis.** Embedding modelini ayırmak API ve worker imajlarını 1,55 GB'tan 516 MB'a, açılışı bir
+  dakikadan uzun süreden yaklaşık 6 saniyeye indirdi.
+- **Sıradan, güvenli deploy.** İmajlar CI'da üretilir, yalnız değişen servis yeniden başlar, son üç sürüme tek komutla
+  dönülür.
+- **Uçtan uca izlenebilir.** Tek istek numarası Nginx logunu, uygulama logunu ve güvenlik günlüğünü birbirine bağlar.
+
+Akış şeması ve ekran görüntüleri yukarıdaki İngilizce bölümde.
 
 ### Yerelde çalıştırma
 

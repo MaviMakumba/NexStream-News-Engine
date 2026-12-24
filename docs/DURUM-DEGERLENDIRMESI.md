@@ -20,6 +20,9 @@ Son güncelleme: 24 Aralık 2026.
 | API, Redpanda/Chroma yokken açılmıyor | Açılışta bekliyor |
 | S3 → S4 → S5 | Haber raf ömrü → iki dilli özet → çapraz dilli arama. Tasarım: `superpowers/specs/2026-09-29-*` |
 | Filtre/liste arayüzü yenileme (C) | S5'ten sonra |
+| Küçük işlev hataları | "İran" araması, kaynak rozeti ile panel sayısı farkı, tavan dolunca kaynak sırası, bildirim metni yalnız Türkçe, admin kullanıcı listesi ilk 100 kişi |
+| Kod okunabilirliği | `account/page.tsx` (~780 satır) ve `news_service.py` (~1250 satır) dosyalara bölünebilir |
+| Dependabot | #278 ve #279 (gruplu): gerçek ortamda dene, sonra al |
 
 ## Henüz bakılamayan
 
