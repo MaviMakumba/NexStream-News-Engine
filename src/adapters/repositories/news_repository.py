@@ -17,6 +17,9 @@ from src.adapters.repositories.orm_models import NewsORM
 
 logger = logging.getLogger(__name__)
 
+# Kolon sınırı; uzun başlık PostgreSQL'de hata verip haberi kaybettiriyordu.
+_MAX_TITLE_CHARS = NewsORM.title.type.length
+
 
 class NewsRepository(NewsRepositoryPort):
     """
@@ -29,7 +32,7 @@ class NewsRepository(NewsRepositoryPort):
     # --- ÇEVİRMENLER (MAPPERS) ---
     def _to_orm(self, article: Article) -> NewsORM:
         return NewsORM(
-            title=article.title,
+            title=article.title[:_MAX_TITLE_CHARS],
             source=article.source,
             url=article.url,
             content=article.content,
@@ -76,6 +79,9 @@ class NewsRepository(NewsRepositoryPort):
             .scalar()
         ) or 0
 
+    def get_max_id(self) -> int:
+        return self.db.query(func.max(NewsORM.id)).scalar() or 0
+
     def bulk_exists(self, urls: list[str]) -> set[str]:
         if not urls:
             return set()
@@ -109,6 +115,8 @@ class NewsRepository(NewsRepositoryPort):
             orm_obj.entities = article.entities
             orm_obj.topic = article.topic
             orm_obj.quality_score = article.quality_score
+            orm_obj.credibility_score = article.credibility_score
+            orm_obj.corroboration_count = article.corroboration_count
             self.db.commit()
             return True
         except Exception as e:

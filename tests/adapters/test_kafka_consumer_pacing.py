@@ -1,59 +1,83 @@
-"""kafka_consumer._process kaynaklar-arası/reanalyze-öncesi-sonrası Groq TPM
-throttle testleri.
+"""Worker'ın iki döngüsü: haber alımı LLM kotasından bağımsız ilerlemeli.
 
-1 Eyl 2026'da canlıda bulundu: update_news_from_source ile reanalyze_missed
-arasında VE bir kaynağın işi bitip sıradakine geçilirken hiç bekleme yoktu —
-17 kaynak art arda boşluksuz ateşleniyordu, Groq'un TPM kovasını (leaky
-bucket) anlık boşaltan 3 burst kaynağından ikisi (bkz. CLAUDE.md roadmap #25,
-[[news_service.py::reanalyze_missed]] üçüncüsünü kapatıyor).
-
-DB/Kafka bağımlılıkları (SessionLocal, NewsRepository, ...) bilinçli olarak
-mock'landı — bu dosyanın geri kalanı (consume() döngüsü) projede hiç unit
-test edilmemiş ağır DI/IO glue kodu; burada SADECE 1 Eyl 2026'da eklenen yeni
-throttle davranışı test ediliyor.
+24 Ara 2026: Groq ücretsiz kotası model başına 100 istek/güne düşünce haber başına
+~14 dk bekleniyor, 28 kaynağın turu bitmiyor ve Kafka kuyruğu hiç tüketilmiyordu.
 """
 import asyncio
-from unittest.mock import MagicMock, AsyncMock, patch
+from collections import Counter
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+
 from src.adapters.messaging import kafka_consumer
 from src.infrastructure.config.settings import settings
 
 
-def _patched_process(mock_service, sleep_mock):
-    """kafka_consumer._process'in DB/Kafka bağımlılıklarını mock'layan ortak context manager listesi."""
-    return [
-        patch("src.adapters.messaging.kafka_consumer.SessionLocal"),
-        patch("src.adapters.messaging.kafka_consumer.NewsRepository"),
-        patch("src.adapters.messaging.kafka_consumer.SubscriberRepository"),
-        patch("src.adapters.messaging.kafka_consumer.PushSubscriptionRepository"),
-        patch("src.adapters.messaging.kafka_consumer.build_analyzer"),
-        patch("src.adapters.messaging.kafka_consumer.build_web_push"),
-        patch("src.adapters.messaging.kafka_consumer._get_search_repo"),
-        patch("src.adapters.messaging.kafka_consumer._get_email_adapter"),
-        patch("src.adapters.messaging.kafka_consumer.NewsService", return_value=mock_service),
-        patch("src.adapters.messaging.kafka_consumer.asyncio.sleep", new=sleep_mock),
-    ]
-
-
-def test_process_paces_before_and_after_reanalyze_missed():
-    """update_news_from_source ile reanalyze_missed arasında VE reanalyze_missed
-    sonrasında (kaynaklar-arası boşluk için) Groq TPM güvenli bir bekleme olmalı."""
-    fake_scraper = MagicMock()
+@pytest.fixture
+def service():
     mock_service = MagicMock()
     mock_service.update_news_from_source = AsyncMock()
-    mock_service.reanalyze_missed = MagicMock(return_value=0)
-    sleep_mock = AsyncMock()
-
-    patchers = _patched_process(mock_service, sleep_mock)
+    names = ("SessionLocal", "NewsRepository", "SubscriberRepository", "PushSubscriptionRepository",
+             "_get_analyzer", "build_web_push", "_get_search_repo", "_get_email_adapter")
+    patchers = [patch.object(kafka_consumer, n) for n in names]
+    patchers.append(patch.object(kafka_consumer, "NewsService", return_value=mock_service))
     for p in patchers:
         p.start()
-    try:
-        asyncio.run(kafka_consumer._process(fake_scraper))
-    finally:
-        for p in patchers:
-            p.stop()
+    yield mock_service
+    for p in patchers:
+        p.stop()
 
-    mock_service.update_news_from_source.assert_called_once()
-    mock_service.reanalyze_missed.assert_called_once_with(3)
-    assert sleep_mock.call_count == 2
-    for call in sleep_mock.call_args_list:
-        assert call.args[0] == settings.groq_request_interval_seconds
+
+def test_ingest_never_triggers_analysis(service):
+    asyncio.run(kafka_consumer._process(MagicMock(daily_cap=None)))
+    service.update_news_from_source.assert_awaited_once()
+    service.analyze_pending.assert_not_called()
+
+
+def test_analyzer_is_built_once_per_process():
+    """Taşma bütçesi analyzer nesnesinde sayılır; her turda yeniden kurulursa hiç dolmaz."""
+    with patch.object(kafka_consumer, "_analyzer", None), \
+         patch.object(kafka_consumer, "build_analyzer") as build:
+        assert kafka_consumer._get_analyzer() is kafka_consumer._get_analyzer()
+    build.assert_called_once()
+
+
+class _Stop(BaseException):
+    pass
+
+
+def _sleeps_of_loop(outcomes):
+    sleeps = []
+
+    async def fake_sleep(seconds):
+        sleeps.append(seconds)
+        if len(sleeps) == len(outcomes):
+            raise _Stop
+
+    with patch.object(kafka_consumer, "_analyze_batch", side_effect=outcomes) as batch, \
+         patch.object(kafka_consumer.asyncio, "sleep", fake_sleep):
+        with pytest.raises(_Stop):
+            asyncio.run(kafka_consumer.analysis_loop())
+    return sleeps, batch
+
+
+def test_analysis_loop_is_fast_on_full_batches_and_slow_otherwise():
+    full = settings.analysis_batch_size
+    sleeps, _ = _sleeps_of_loop([full, full - 1, 0])
+    fast, slow = settings.groq_request_interval_seconds, settings.analysis_max_wait_seconds
+    assert sleeps == [fast, slow, slow]
+
+
+def test_analysis_loop_survives_errors_and_keeps_failure_counts():
+    sleeps, batch = _sleeps_of_loop([RuntimeError("db"), 0])
+    assert len(sleeps) == 2
+    first, second = (c.args[0] for c in batch.call_args_list)
+    assert isinstance(first, Counter) and first is second
+
+
+def test_worst_day_fits_the_free_quota():
+    """Tavan 950 haber/gün (test_source_portfolio.py), 2 birincil model x 100 istek.
+    En kötü durum: her beklemede 1 haberlik kısmi parti, kalan haberler dolu partilerde."""
+    partial = 86400 // settings.analysis_max_wait_seconds
+    full = -(-(950 - partial) // settings.analysis_batch_size)
+    assert partial + full <= 200

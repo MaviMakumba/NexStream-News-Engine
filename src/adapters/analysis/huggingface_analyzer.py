@@ -7,8 +7,8 @@ böylece FallbackAnalyzer bu halkayı maliyetsizce atlar.
 import json
 import logging
 import time
-from src.domain.ports.analysis_port import AnalysisPort, AnalysisError
-from src.adapters.analysis.common import build_analysis_prompt, parse_analysis_json, neutral_result
+from src.domain.ports.analysis_port import AnalysisPort, AnalysisError, neutral_analysis
+from src.adapters.analysis.common import build_analysis_prompt, parse_analysis_json
 from src.infrastructure.config.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -29,7 +29,7 @@ class HuggingFaceAnalyzer(AnalysisPort):
         try:
             return self.analyze_or_raise(text)
         except AnalysisError:
-            return neutral_result(text)
+            return neutral_analysis(text)
 
     def analyze_or_raise(self, text: str) -> dict:
         import requests

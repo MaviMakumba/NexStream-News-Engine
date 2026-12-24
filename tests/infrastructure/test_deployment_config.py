@@ -178,3 +178,15 @@ def test_tls_expiry_probe_enabled_in_prod_and_alerted():
         if any("nexstream_tls_cert_days_remaining" in str(d["model"].get("expr", "")) for d in r["data"])
     ]
     assert tls_rules, "nexstream_tls_cert_days_remaining için alert kuralı yok"
+
+
+def test_every_production_service_receives_the_public_url():
+    """Mail/push worker'dan da çıkar: FRONTEND_URL yalnız app'e verilince worker'ın
+    linkleri localhost'a gidiyordu (24 Ara 2026, kullanıcı bildirimi)."""
+    with open("docker-compose.prod.yml", encoding="utf-8") as f:
+        services = yaml.safe_load(f)["services"]
+    production = {n: s["environment"] for n, s in services.items()
+                  if "ENVIRONMENT=production" in (s.get("environment") or [])}
+    assert {"app", "worker", "scheduler"} <= set(production)
+    for name, env in production.items():
+        assert any(e.startswith("FRONTEND_URL=") for e in env), name

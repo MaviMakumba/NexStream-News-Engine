@@ -69,16 +69,23 @@ def resolve_session_user(repo: UserRepository, token: str) -> Optional[User]:
     if expires < datetime.now(timezone.utc):
         repo.delete_session(token)
         return None
-    return repo.get_by_id(session.user_id)
+    user = repo.get_by_id(session.user_id)
+    return user if user and user.is_active else None
+
+
+def _is_verified_member_of(user: User, emails) -> bool:
+    return bool(user.email_verified) and (user.email or "").lower() in emails
 
 
 def has_owner_role(user: User) -> bool:
     """Etkin owner kontrolü: DB'deki role="owner" VEYA OWNER_EMAILS bootstrap listesi.
 
     Owner rolü API'den asla atanamaz — tek kaynak bu env değişkeni ya da elle
-    yazılan bir DB satırı. `tier` alanına dokunmaz, bkz. user_effective_tier.
+    yazılan bir DB satırı. Env listesi yalnız DOĞRULANMIŞ e-postaya yetki verir:
+    yoksa o adresle ilk kaydolan (posta kutusuna erişimi olmasa da) owner olurdu.
+    `tier` alanına dokunmaz, bkz. user_effective_tier.
     """
-    return user.role == UserRole.OWNER or (user.email or "").lower() in settings.owner_email_set
+    return user.role == UserRole.OWNER or _is_verified_member_of(user, settings.owner_email_set)
 
 
 def has_admin_role(user: User) -> bool:
@@ -86,7 +93,7 @@ def has_admin_role(user: User) -> bool:
 
     owner ⊃ admin ⊃ moderator — owner hiçbir admin endpoint'inden dışlanmaz.
     """
-    return role_at_least(user.role, UserRole.ADMIN) or (user.email or "").lower() in settings.admin_email_set or has_owner_role(user)
+    return role_at_least(user.role, UserRole.ADMIN) or _is_verified_member_of(user, settings.admin_email_set) or has_owner_role(user)
 
 
 def has_moderator_role(user: User) -> bool:
@@ -131,7 +138,8 @@ def get_optional_user(
         if user:
             return user
     if x_user_key:
-        return repo.get_by_api_key(x_user_key)
+        user = repo.get_by_api_key(x_user_key)
+        return user if user and user.is_active else None
     return None
 
 
@@ -196,13 +204,15 @@ def require_moderator(
 def check_tier_limit(
     user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
+    x_user_key: Optional[str] = Header(None),
 ) -> Optional[User]:
     """Kullanıcının günlük /api/v1 kotasını kontrol eder; aşımda 429.
 
-    Anonim istekler kota dışıdır (None döner); Enterprise ve owner sınırsızdır.
+    Kota yalnız kişisel API anahtarıyla (X-User-Key) yapılan isteklere uygulanır;
+    sitede oturumla gezinme ve anonim istekler kota dışıdır. Enterprise ve owner sınırsız.
     """
-    if user is None:
-        return None
+    if user is None or not x_user_key:
+        return user
     tier = user_effective_tier(user)
     limit = TIER_DAILY_LIMITS.get(tier)
     if limit is None:

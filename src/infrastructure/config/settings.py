@@ -9,8 +9,15 @@ Kullanım:
     settings.groq_api_key
 """
 
+from urllib.parse import urlsplit
+
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _is_public_url(url: str) -> bool:
+    """Dışarıdaki bir kullanıcının açabileceği adres mi (boş/localhost değil)?"""
+    return bool(url.strip()) and urlsplit(url).hostname not in (None, "localhost", "127.0.0.1")
 
 
 class Settings(BaseSettings):
@@ -123,6 +130,17 @@ class Settings(BaseSettings):
     # üç model de dolsa bile soru-cevap hata vermesin (bu aşılırsa haberler
     # nötr-fallback'e düşer, RAG değil).
     groq_overflow_daily_token_budget: int = 150_000
+    # Groq ücretsiz planı 24 Ara 2026 itibarıyla model başına 100 İSTEK/gün (10/dk,
+    # 200K token/gün). Taşma modeli Soru Sor + arama genişletmeyle ortak: worker
+    # en çok bu kadarını kullanır, kalanı kullanıcı özelliklerine kalır.
+    groq_overflow_daily_request_budget: int = 20
+    # Tek LLM isteğinde analiz edilen haber. 2 birincil model x 100 istek x 8 =
+    # 1600 haber/gün; günlük alım tavanı 950 (test_source_portfolio.py).
+    analysis_batch_size: int = 8
+    # Parti dolmadıysa sıradaki deneme için bekleme (sn). En kötü günde bile (950 haber,
+    # araya serpilmiş kısmi partiler) 200 isteklik birincil kota aşılmaz —
+    # test_worst_day_fits_the_free_quota bu hesabı zorlar.
+    analysis_max_wait_seconds: int = 1080
 
     # ── API güvenliği ──────────────────────────────────────────────────────
     # Paylaşımlı makine-makine anahtarı (X-API-Key). İnsan kullanıcılar için
@@ -183,6 +201,7 @@ class Settings(BaseSettings):
     # Backend API'nin dışarıdan erişilebilir kök adresi — mail içindeki "aboneliği
     # iptal et" linki gibi doğrudan API'ye giden bağlantılar için. Prod'da nginx
     # /api/ altında proxy'lediği için gerçek domain + /api olmalı (örn. https://nexstream.news/api).
+    # Prod'da ayrıca verilmezse FRONTEND_URL'den türetilir (bkz. `_reject_unsafe_production_config`).
     api_base_url: str = "http://localhost:8000"
 
     # ── Billing (Stripe) ───────────────────────────────────────────────────
@@ -251,6 +270,7 @@ class Settings(BaseSettings):
     # Güvenlik günlüğü (security_events) saklama süresi — IP/e-posta/UA içerir,
     # KVKK gereği sonsuz tutulmaz (13 Eyl 2026). 0 = temizleme kapalı.
     security_events_retention_days: int = 90
+    usage_logs_retention_days: int = 90  # 0 = kapalı
 
     # ── TLS sertifika izleme (16 Ara 2026) ──────────────────────────────────
     # nginx'in SUNDUĞU sertifikanın kalan gününü ölçer (bkz. tls_expiry_job.py).
@@ -321,11 +341,17 @@ class Settings(BaseSettings):
             problems.append("CORS_ORIGINS wildcard (*) — gerçek domain'e sabitlenmeli")
         if not self.session_cookie_secure:
             problems.append("SESSION_COOKIE_SECURE=false — prod'da True olmalı")
+        if not _is_public_url(self.frontend_url):
+            # 24 Ara 2026: worker'a FRONTEND_URL hiç geçilmemişti, maillerdeki
+            # "siteye git"/"aboneliği iptal et" linkleri localhost'a gidiyordu.
+            problems.append("FRONTEND_URL boş/localhost — mail linkleri kırık olur")
         if problems:
             raise ValueError(
                 "Production güvenlik kontrolü başarısız, uygulama başlatılmıyor: "
                 + "; ".join(problems)
             )
+        if not _is_public_url(self.api_base_url):
+            self.api_base_url = f"{self.frontend_url.rstrip('/')}/api"
         return self
 
 

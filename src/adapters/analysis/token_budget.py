@@ -1,4 +1,4 @@
-"""Kayan pencereli token bütçesi — paylaşılan bir Groq modelinde worker'ın
+"""Kayan pencereli bütçe (token ya da istek sayısı) — paylaşılan bir Groq modelinde worker'ın
 kendi payını aşmasını önler (kalan kota başka tüketiciye, ör. RAG'a kalır).
 
 Groq TPD'si de kayan bir 24 saatlik pencere (bkz. groq_analyzer.py), bu yüzden
@@ -11,7 +11,7 @@ import time
 from collections import deque
 
 
-class RollingTokenBudget:
+class RollingBudget:
     def __init__(self, limit: int, window_seconds: float = 86400.0, clock=time.monotonic):
         self.limit = limit
         self._window = window_seconds
@@ -19,9 +19,9 @@ class RollingTokenBudget:
         self._lock = threading.Lock()
         self._events: deque[tuple[float, int]] = deque()
 
-    def record(self, tokens: int) -> None:
+    def record(self, amount: int) -> None:
         with self._lock:
-            self._events.append((self._clock(), tokens))
+            self._events.append((self._clock(), amount))
 
     def used(self) -> int:
         with self._lock:

@@ -477,7 +477,7 @@ def test_cancel_active_subscriptions_swallows_stripe_errors():
 
 def test_create_push_subscription_requires_auth(app_client):
     resp = app_client.post("/account/push-subscription", json={
-        "endpoint": "https://push.example.com/1", "keys": {"p256dh": "k", "auth": "a"},
+        "endpoint": "https://fcm.googleapis.com/1", "keys": {"p256dh": "k", "auth": "a"},
     })
     assert resp.status_code == 401
 
@@ -486,7 +486,7 @@ def test_create_push_subscription_blocks_free_tier(app_client):
     _override(app_client, _make_user(UserTier.FREE))
     try:
         resp = app_client.post("/account/push-subscription", json={
-            "endpoint": "https://push.example.com/1", "keys": {"p256dh": "k", "auth": "a"},
+            "endpoint": "https://fcm.googleapis.com/1", "keys": {"p256dh": "k", "auth": "a"},
         })
     finally:
         _clear(app_client)
@@ -501,7 +501,7 @@ def test_create_push_subscription_saves_with_current_user_email(app_client):
             repo = MagicMock()
             MockRepo.return_value = repo
             resp = app_client.post("/account/push-subscription", json={
-                "endpoint": "https://push.example.com/1", "keys": {"p256dh": "k", "auth": "a"},
+                "endpoint": "https://fcm.googleapis.com/1", "keys": {"p256dh": "k", "auth": "a"},
             })
     finally:
         _clear(app_client)
@@ -509,7 +509,7 @@ def test_create_push_subscription_saves_with_current_user_email(app_client):
     assert resp.status_code == 201
     saved_sub = repo.save.call_args[0][0]
     assert saved_sub.email == "me@test.com"
-    assert saved_sub.endpoint == "https://push.example.com/1"
+    assert saved_sub.endpoint == "https://fcm.googleapis.com/1"
     assert saved_sub.p256dh == "k"
     assert saved_sub.auth == "a"
 
@@ -526,19 +526,19 @@ def test_delete_push_subscription_removes_own_endpoint(app_client):
         with patch("src.adapters.api.routers.account_router.PushSubscriptionRepository") as MockRepo:
             repo = MagicMock()
             repo.get_by_email.return_value = [
-                PushSubscription(email="me@test.com", endpoint="https://push.example.com/1", p256dh="k", auth="a"),
+                PushSubscription(email="me@test.com", endpoint="https://fcm.googleapis.com/1", p256dh="k", auth="a"),
             ]
             MockRepo.return_value = repo
             resp = app_client.request(
                 "DELETE", "/account/push-subscription",
-                json={"endpoint": "https://push.example.com/1"},
+                json={"endpoint": "https://fcm.googleapis.com/1"},
             )
     finally:
         _clear(app_client)
 
     assert resp.status_code == 200
     repo.get_by_email.assert_called_once_with("me@test.com")
-    repo.delete_by_endpoint.assert_called_once_with("https://push.example.com/1")
+    repo.delete_by_endpoint.assert_called_once_with("https://fcm.googleapis.com/1")
 
 
 def test_delete_push_subscription_refuses_someone_elses_endpoint(app_client):
@@ -551,7 +551,7 @@ def test_delete_push_subscription_refuses_someone_elses_endpoint(app_client):
             MockRepo.return_value = repo
             resp = app_client.request(
                 "DELETE", "/account/push-subscription",
-                json={"endpoint": "https://push.example.com/someone-elses-device"},
+                json={"endpoint": "https://fcm.googleapis.com/someone-elses-device"},
             )
     finally:
         _clear(app_client)

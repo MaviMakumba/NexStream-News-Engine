@@ -229,7 +229,7 @@ def test_waits_only_when_every_model_including_overflow_is_cooling():
 # modeli devre dışı kalır; kalan kota RAG'a bırakılır (RAG'ın hata vermemesi
 # için), haber analizi nötr-fallback'e düşer.
 
-from src.adapters.analysis.token_budget import RollingTokenBudget
+from src.adapters.analysis.token_budget import RollingBudget
 
 
 def _budgeted_pool(clock, budget):
@@ -246,7 +246,7 @@ def _budgeted_pool(clock, budget):
 
 def test_overflow_model_is_skipped_once_its_budget_is_spent():
     clock = FakeClock()
-    budget = RollingTokenBudget(limit=1000, clock=clock)
+    budget = RollingBudget(limit=1000, clock=clock)
     budget.record(1000)
     pooled = _budgeted_pool(clock, budget)
 
@@ -258,7 +258,7 @@ def test_overflow_model_is_skipped_once_its_budget_is_spent():
 
 def test_overflow_model_is_used_while_budget_has_room():
     clock = FakeClock()
-    budget = RollingTokenBudget(limit=1000, clock=clock)
+    budget = RollingBudget(limit=1000, clock=clock)
     pooled = _budgeted_pool(clock, budget)
 
     assert pooled.analyze_or_raise("x") == OK
@@ -267,7 +267,7 @@ def test_overflow_model_is_used_while_budget_has_room():
 
 def test_overflow_usage_feeds_the_budget_but_primary_usage_does_not():
     pooled = PooledGroqAnalyzer(
-        [A], overflow_models=[OVERFLOW], overflow_budget=RollingTokenBudget(limit=1000)
+        [A], overflow_models=[OVERFLOW], overflow_budget=RollingBudget(limit=1000)
     )
     pooled._analyzers[OVERFLOW]._on_usage(300)
 
@@ -279,7 +279,7 @@ def test_waits_for_primary_cooldown_when_overflow_budget_is_spent():
     """Bütçesi dolan taşma modeli 'hemen kullanılabilir' sayılıp beklemeyi
     atlatmamalı — aksi halde haberler soğuma bitmeden nötr-fallback'e düşer."""
     clock = FakeClock()
-    budget = RollingTokenBudget(limit=1000, clock=clock)
+    budget = RollingBudget(limit=1000, clock=clock)
     budget.record(1000)
     pooled = _budgeted_pool(clock, budget)
     pooled._analyzers[A].analyze_or_raise.side_effect = [GroqRateLimited(300), OK]

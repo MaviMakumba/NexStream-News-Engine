@@ -101,7 +101,8 @@ def test_settings_production_rejects_insecure_session_cookie():
 
 
 def test_settings_production_passes_with_safe_config():
-    s = _fresh_settings(ENVIRONMENT="production", API_KEY="real-key", CORS_ORIGINS="https://example.com")
+    s = _fresh_settings(ENVIRONMENT="production", API_KEY="real-key", CORS_ORIGINS="https://example.com",
+                        FRONTEND_URL="https://example.com")
     assert s.environment == "production"
 
 
@@ -138,3 +139,23 @@ def test_smtp_defaults():
 def test_groq_model_pool_default():
     s = _fresh_settings()
     assert s.groq_model_pool == "openai/gpt-oss-20b,qwen/qwen3.8-27b"
+
+
+@pytest.mark.parametrize("url", ["", "http://localhost:3000", "http://127.0.0.1:3000"])
+def test_settings_production_rejects_unreachable_frontend_url(url):
+    """Mail linkleri FRONTEND_URL'den kurulur; localhost kalırsa alıcıda açılmaz."""
+    with pytest.raises(ValueError, match="FRONTEND_URL"):
+        _fresh_settings(ENVIRONMENT="production", API_KEY="real-key", CORS_ORIGINS="https://example.com",
+                        FRONTEND_URL=url)
+
+
+def test_api_base_url_is_derived_from_frontend_url_in_production():
+    s = _fresh_settings(ENVIRONMENT="production", API_KEY="real-key", CORS_ORIGINS="https://example.com",
+                        FRONTEND_URL="https://example.com/")
+    assert s.api_base_url == "https://example.com/api"
+
+
+def test_explicit_api_base_url_wins():
+    s = _fresh_settings(ENVIRONMENT="production", API_KEY="real-key", CORS_ORIGINS="https://example.com",
+                        FRONTEND_URL="https://example.com", API_BASE_URL="https://api.example.com")
+    assert s.api_base_url == "https://api.example.com"

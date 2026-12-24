@@ -22,8 +22,8 @@ bir abonelik formu hiç yoktu, public olması sadece bir ihmaldi.
 import logging
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, EmailStr
-from typing import List, Optional
+from pydantic import BaseModel, EmailStr, Field
+from typing import Annotated, List, Optional
 from sqlalchemy.orm import Session
 from src.infrastructure.config.database import SessionLocal, get_db
 from src.adapters.api.security_audit import record_security_event
@@ -59,20 +59,24 @@ def _confirmation_page(title: str, body: str) -> str:
 </body></html>"""
 
 
+# Sınırsız liste günlük bülten eşleştirmesini (API süreci içinde) dakikalarca kilitleyebilirdi.
+PreferenceList = Annotated[List[Annotated[str, Field(max_length=64)]], Field(max_length=50)]
+
+
 class SubscribeRequest(BaseModel):
     email: EmailStr
-    keywords: List[str] = []
-    preferred_sources: List[str] = []
-    preferred_topics: List[str] = []
-    language: str = "TR"
+    keywords: PreferenceList = []
+    preferred_sources: PreferenceList = []
+    preferred_topics: PreferenceList = []
+    language: str = Field("TR", max_length=10)
     frequency: str = "daily"
 
 
 class PreferencesUpdateRequest(BaseModel):
-    keywords: Optional[List[str]] = None
-    preferred_sources: Optional[List[str]] = None
-    preferred_topics: Optional[List[str]] = None
-    language: Optional[str] = None
+    keywords: Optional[PreferenceList] = None
+    preferred_sources: Optional[PreferenceList] = None
+    preferred_topics: Optional[PreferenceList] = None
+    language: Optional[str] = Field(None, max_length=10)
     frequency: Optional[str] = None
 
 

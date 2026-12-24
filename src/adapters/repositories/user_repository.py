@@ -105,7 +105,7 @@ class UserRepository(UserRepositoryPort):
         return self._to_user(orm)
 
     def get_by_email(self, email: str) -> Optional[User]:
-        orm = self.db.query(UserORM).filter(UserORM.email == email).first()
+        orm = self.db.query(UserORM).filter(UserORM.email == email.strip().lower()).first()
         return self._to_user(orm) if orm else None
 
     def get_by_id(self, user_id: int) -> Optional[User]:
@@ -341,6 +341,11 @@ class UserRepository(UserRepositoryPort):
             {"user_id": r.user_id, "endpoint": r.endpoint, "count": r.count, "avg_ms": round(r.avg_ms or 0, 1)}
             for r in rows
         ]
+
+    def delete_usage_before(self, cutoff: datetime) -> int:
+        removed = self.db.query(UsageLogORM).filter(UsageLogORM.created_at < cutoff).delete(synchronize_session=False)
+        self.db.commit()
+        return removed
 
     def get_daily_usage_count(self, user_id: int) -> int:
         """Bugünkü (UTC) istek sayısı — tier kota kontrolünde kullanılır."""

@@ -1,7 +1,7 @@
 """Worker süreci — pipeline'ın tüketici ucu (ayrı container'da çalışır).
 
-Akış: Kafka 'news_updates' mesajı → kaynağın scraper'ı → NewsService ile
-analiz+kayıt+index → her çevrim sonunda eksik analizleri tamamla.
+İki bağımsız döngü: (1) alım: Kafka 'news_updates' mesajı → kaynağın scraper'ı →
+kayıt+index; (2) analiz: bekleyen haberleri toplu LLM isteğiyle tamamla.
 İlk açılışta tüm kaynaklar bir kez taranır (startup scrape); Kafka kopması
 sonsuz döngüde yeniden bağlanılarak tolere edilir.
 """
@@ -10,6 +10,8 @@ import asyncio
 import json
 import logging
 import time
+from collections import Counter
+from contextlib import contextmanager
 from typing import Optional
 from aiokafka import AIOKafkaConsumer
 from src.adapters.scrapers.source_policy import effective_daily_cap, parse_cap_overrides
@@ -26,11 +28,13 @@ from src.adapters.scrapers.registry import SCRAPER_REGISTRY
 from src.adapters.search.chroma_search_repository import ChromaSearchRepository
 from src.adapters.notifications.email_adapter import get_email_adapter, EmailPort
 from src.application.services.news_service import NewsService
+from src.domain.ports.analysis_port import AnalysisPort
 
 logger = logging.getLogger(__name__)
 
 _search_repo: Optional[ChromaSearchRepository] = None
 _email_adapter: Optional[EmailPort] = None
+_analyzer: Optional[AnalysisPort] = None
 
 
 def _get_search_repo() -> Optional[ChromaSearchRepository]:
@@ -50,46 +54,68 @@ def _get_email_adapter() -> EmailPort:
     return _email_adapter
 
 
+def _get_analyzer() -> AnalysisPort:
+    """Süreç boyunca TEK analyzer: taşma bütçeleri nesnenin içinde sayılır, her
+    haber turunda yeniden kurulursa sayaç sıfırlanır ve sınır hiç işlemez."""
+    global _analyzer
+    if _analyzer is None:
+        _analyzer = build_analyzer()
+    return _analyzer
+
+
 def _daily_cap_for(scraper) -> Optional[int]:
     """Kaynağın günlük tavanı: SOURCE_DAILY_CAPS override > scraper.daily_cap > None (sınırsız)."""
     overrides = parse_cap_overrides(settings.source_daily_caps)
     return effective_daily_cap(scraper.source_name, getattr(scraper, "daily_cap", None), overrides)
 
 
-async def _process(scraper):
+@contextmanager
+def _news_service():
+    """Kendi DB oturumuyla NewsService — alım ve analiz döngüleri oturum paylaşmaz."""
     db = SessionLocal()
     try:
-        repo = NewsRepository(db)
-        analyzer = build_analyzer()
-        sub_repo = SubscriberRepository(db)
-        push_repo = PushSubscriptionRepository(db)
-        service = NewsService(
-            repository=repo,
-            analyzer=analyzer,
+        yield NewsService(
+            repository=NewsRepository(db),
+            analyzer=_get_analyzer(),
             search_repository=_get_search_repo(),
-            subscriber_repository=sub_repo,
+            subscriber_repository=SubscriberRepository(db),
             email_port=_get_email_adapter(),
-            push_repository=push_repo,
+            push_repository=PushSubscriptionRepository(db),
             web_push=build_web_push(),
         )
-        # Kaynak başına haber sayısını sınırla — tek bir yoğun kaynak Groq rate
-        # limit'e takılınca TÜM yeni haberlerini bitirmeden sıradaki kaynağa
-        # geçilemiyordu, diğer 16 kaynak saatlerce aç kalıyordu (bkz. settings.py).
-        cap = settings.worker_max_new_articles_per_run or None
-        await service.update_news_from_source(scraper, max_new_articles=cap, daily_cap=_daily_cap_for(scraper))
-        # 1 Eyl 2026: update_news_from_source ile reanalyze_missed arasında hiç
-        # bekleme yoktu — Groq'un TPM kovasını (leaky bucket) anlık boşaltan
-        # burst kaynaklarından biriydi (bkz. settings.py::groq_request_interval_seconds).
-        await asyncio.sleep(settings.groq_request_interval_seconds)
-        loop = asyncio.get_running_loop()
-        await loop.run_in_executor(None, service.reanalyze_missed, 3)
-        # Kaynaklar arası da hiç bekleme yoktu — 17 kaynak art arda boşluksuz
-        # ateşleniyordu, aynı burst probleminin ikinci görünümü. Bu bekleme
-        # _process()'in içinde olduğu için hem başlangıç taramasına hem
-        # tekil Kafka mesajlarına otomatik uygulanır.
-        await asyncio.sleep(settings.groq_request_interval_seconds)
     finally:
         db.close()
+
+
+async def _process(scraper):
+    # Kaynak başına alım sınırı: tek yoğun kaynak turu tekeline almasın.
+    cap = settings.worker_max_new_articles_per_run or None
+    with _news_service() as service:
+        await service.update_news_from_source(scraper, max_new_articles=cap, daily_cap=_daily_cap_for(scraper))
+
+
+def _analyze_batch(failures: Counter) -> int:
+    with _news_service() as service:
+        return service.analyze_pending(settings.analysis_batch_size, failures)
+
+
+async def analysis_loop():
+    """Alımdan BAĞIMSIZ analiz döngüsü: dolu parti varken art arda, yoksa seyrek çalışır.
+
+    Groq kotası dolunca yalnız bu döngü (executor thread'inde) bekler; haber alımı
+    ve Kafka tüketimi devam eder."""
+    failures: Counter = Counter()
+    loop = asyncio.get_running_loop()
+    while True:
+        completed = 0
+        try:
+            completed = await loop.run_in_executor(None, _analyze_batch, failures)
+        except Exception as e:
+            logger.error("Analiz döngüsü hatası: %s", e)
+        full_batch = completed >= settings.analysis_batch_size
+        await asyncio.sleep(
+            settings.groq_request_interval_seconds if full_batch else settings.analysis_max_wait_seconds
+        )
 
 
 def _is_stale_command(timestamp_ms: Optional[int], now: Optional[float] = None) -> bool:
@@ -121,6 +147,7 @@ def _build_consumer() -> AIOKafkaConsumer:
 async def consume():
     setup_logging()
     init_sentry("worker")
+    analysis_task = asyncio.create_task(analysis_loop())  # referans tutulmazsa GC görevi düşürebilir
     startup_done = False  # Run startup scrape only once per process, not on every reconnect
 
     while True:  # outer loop: reconnect on Kafka failures

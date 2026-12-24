@@ -91,6 +91,7 @@ services:
       # varsayılan kalmışsa, BILLING_DEV_MODE açıksa, CORS wildcard'saysa ya da
       # session cookie Secure değilse uygulama AÇILMAYI REDDEDER (güvenlik denetimi).
       - ENVIRONMENT=production
+      - FRONTEND_URL=${FRONTEND_URL:?FRONTEND_URL .env icinde set edilmeli}
       - DB_HOST=db
       - DB_PORT=5432
       - DB_USER=${DB_USER}
@@ -136,7 +137,6 @@ services:
       - SMTP_STARTTLS=${SMTP_STARTTLS:-true}
       # /contact formunun ulaştığı hedef adres — boşsa POST /contact 503 döner.
       - CONTACT_RECIPIENT_EMAIL=${CONTACT_RECIPIENT_EMAIL:-}
-      - FRONTEND_URL=${FRONTEND_URL:-}
       - SESSION_COOKIE_SECURE=true
       - EMBEDDER_URL=http://embedder:8000
       # v2.4: hata takibi — boş bırakılırsa init_sentry() no-op kalır.
@@ -255,6 +255,7 @@ services:
       # kullanmıyor ama guard boş/wildcard görürse worker hiç açılmıyor —
       # 25 Ağu 2026'da ilk denemede tam bu şekilde crash-loop'a girdi).
       - ENVIRONMENT=production
+      - FRONTEND_URL=${FRONTEND_URL:?FRONTEND_URL .env icinde set edilmeli}
       - API_KEY=${API_KEY}
       - CORS_ORIGINS=${CORS_ORIGINS}
       - DB_HOST=db
@@ -350,6 +351,7 @@ services:
       # API_KEY/CORS_ORIGINS de worker'daki AYNI sebeple (guard artık aktif,
       # boş/wildcard görürse hiç açılmaz) gerçek değerleriyle geçiliyor.
       - ENVIRONMENT=production
+      - FRONTEND_URL=${FRONTEND_URL:?FRONTEND_URL .env icinde set edilmeli}
       - API_KEY=${API_KEY}
       - CORS_ORIGINS=${CORS_ORIGINS}
       - KAFKA_BOOTSTRAP_SERVERS=redpanda:29092

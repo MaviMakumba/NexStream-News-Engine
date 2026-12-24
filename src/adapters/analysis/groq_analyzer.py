@@ -41,13 +41,22 @@ import json
 import logging
 import re
 import time
-from typing import Callable
-from src.domain.ports.analysis_port import AnalysisPort, AnalysisError
-from src.adapters.analysis.common import build_analysis_prompt, parse_analysis_json, neutral_result
+from typing import Callable, List, Optional, TypeVar
+from src.domain.ports.analysis_port import AnalysisPort, AnalysisError, neutral_analysis
+from src.adapters.analysis.common import (
+    build_analysis_prompt, build_batch_prompt, new_article_ids, parse_analysis_json, parse_batch_json,
+)
 from src.infrastructure.config.settings import settings
 from src.adapters.api.metrics import groq_latency_seconds, groq_rate_limit_total, groq_tokens_total
 
 logger = logging.getLogger(__name__)
+
+T = TypeVar("T")
+
+_MAX_TOKENS_SINGLE = 600
+# Toplu istek: ortak akıl yürütme payı + haber başına JSON çıktısı.
+_MAX_TOKENS_REASONING = 500
+_MAX_TOKENS_PER_ARTICLE = 250
 
 _DURATION_RE = re.compile(r"(?:(\d+)m)?([\d.]+)s")
 # 429 gövdesi: "... on tokens per day (TPD): Limit 200000, Used ..."
@@ -158,12 +167,32 @@ class GroqAnalyzer(AnalysisPort):
         try:
             return self.analyze_or_raise(text)
         except AnalysisError:
-            return neutral_result(text)
+            return neutral_analysis(text)
 
     def analyze_or_raise(self, text: str) -> dict:
+        return self._complete(
+            build_analysis_prompt(text), _MAX_TOKENS_SINGLE,
+            lambda content: parse_analysis_json(content, text),
+        )
+
+    def analyze_batch_or_raise(self, texts: List[str]) -> List[Optional[dict]]:
+        if not texts:
+            return []
+        ids = new_article_ids(len(texts))
+        return self._complete(
+            build_batch_prompt(texts, ids), _MAX_TOKENS_REASONING + _MAX_TOKENS_PER_ARTICLE * len(texts),
+            lambda content: parse_batch_json(content, texts, ids),
+            on_unparseable=lambda: [None] * len(texts),
+        )
+
+    def _complete(self, prompt: str, max_tokens: int, parse: Callable[[str], T],
+                  on_unparseable: Callable[[], T] | None = None) -> T:
+        """Tek Groq isteği + 429/parse yeniden denemeleri; yanıtı `parse` çözer.
+
+        `on_unparseable`: verilirse bozuk JSON'da istek TEKRARLANMAZ, bu değer döner
+        (toplu analizde yeniden deneme kararı ve sayacı çağırandadır)."""
         import requests
 
-        prompt = build_analysis_prompt(text)
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
@@ -171,7 +200,7 @@ class GroqAnalyzer(AnalysisPort):
         payload = {
             "model": self.model,
             "messages": [{"role": "user", "content": prompt}],
-            "max_tokens": 600,
+            "max_tokens": max_tokens,
             "temperature": 0.1,
             "reasoning_effort": "low",
         }
@@ -179,7 +208,7 @@ class GroqAnalyzer(AnalysisPort):
         for attempt in range(5):
             try:
                 start = time.time()
-                r = requests.post(self.api_url, headers=headers, json=payload, timeout=30)
+                r = requests.post(self.api_url, headers=headers, json=payload, timeout=60)
                 groq_latency_seconds.observe(time.time() - start)
 
                 if r.status_code == 429:
@@ -197,10 +226,12 @@ class GroqAnalyzer(AnalysisPort):
                 self._throttle_for_remaining_budget(r.headers)
                 data = r.json()
                 self._record_token_usage(data.get("usage"))
-                content = data["choices"][0]["message"]["content"]
-                return parse_analysis_json(content, text)
+                return parse(data["choices"][0]["message"]["content"])
 
             except json.JSONDecodeError:
+                if on_unparseable:
+                    logger.warning("Groq toplu yanıtı çözülemedi (%s)", self.model)
+                    return on_unparseable()
                 logger.warning("Groq JSON parse hatası, deneme %d", attempt + 1)
                 continue
             except GroqRateLimited:

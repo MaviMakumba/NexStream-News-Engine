@@ -129,3 +129,26 @@ Hüküm: hiçbiri şu an acil kesilmeyi gerektirmiyor; Hetzner'e geçilirse RAM 
 | 🟡 CI Playwright takılması | `frontend` job'u 44 dk asıldı; kalıcı çözüm `timeout-minutes`/Chromium önbelleği (ayrı PR) |
 | 🟡 #26 `/contact` spam teşhisi | Teyit bekliyor (değişmedi) |
 | 🟢 Erteli: sorgu genişletici token sayacı, embedder timeout (RAG yolu), HTTP charset, S3→S4→S5 | Değişmedi / sırada |
+
+## 24 Aralık 2026 güncellemesi (tam tarama) — eski tablolar SİLİNMEDİ
+
+AWS satırları tarihseldir; prod Google Cloud'da. R2 yedeği kullanıcı kararıyla **rafta** (kart istenmiyor).
+
+**Taramada BAKILAMAYANLAR — sonradan bakılacak (bitince ✅ işaretle):**
+
+| Alan | Neden bakılamadı | Nasıl bakılır |
+|---|---|---|
+| ⬜ 10 temanın 8'i (ikisi yalnız betikle), telefonda tüm temalar | tur yarıda kesildi | her temada ana sayfa + pano ekran görüntüsü, kontrast ölçümü |
+| ⬜ Klavyeyle gezinme / odak sırası, metin okuma düğmesi | tur kesildi | Tab ile tüm sayfalar |
+| ⬜ Dil ve performans ayarının yenilemeden sonra kalması | tur kesildi | ayarla → yenile |
+| ⬜ Gerçek mailler: doğrulama, sıfırlama, bülten, abonelikten çıkma | posta kutusu gerekir | kullanıcının kutusuyla uçtan uca |
+| ⬜ Pro üye canlı akışı: Soru Sor, canlı akış, push, dışa aktarma | Pro hesap + Groq kotası | geçici Pro hesap, burst atma |
+| ⬜ Yönetim paneli: sponsor ekle/sil, "okundu", 404/429/yavaş yanıt | taklit API ile kısmen | gerçek backend ile |
+| ⬜ Arka plan işleri gerçek servislerle (Redis/Chroma/Kafka kapalıyken) | yalnız sahte servisle | yerel compose |
+| ⬜ Konteyner imajı ve git geçmişi güvenlik taraması | araç çalıştırılmadı | trivy / gitleaks |
+| ⬜ Firefox, Safari, gerçek telefon | yalnız Edge kullanıldı | elle |
+
+**Bulunup düzeltilmeyi bekleyen arayüz işleri:** oturumun geçici hatada kapanması · filtre yarışı ·
+hata/boş liste mesajları ve Türkçe hata metinleri · `#demo` sonrası Geri tuşu · 404 sayfası · her bülten
+kaydında hoş geldin maili · PostHog'un CSP'ye takılması (açmadan önce URL'deki token temizlenmeli) ·
+piyasa yüzdesinin günlük olmaması · Stripe düğmeleri · Kurumsal "İletişime Geç" bağlantısı.
