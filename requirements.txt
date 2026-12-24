@@ -27,7 +27,7 @@ slowapi==0.1.10
 prometheus-client==0.26.0
 prometheus-fastapi-instrumentator==8.1.0
 feedgen==1.0.0
-email-validator>=2.3.0
+email-validator>=2.4.0
 bcrypt>=5.0.0
 stripe>=16.0.0
 redis>=8.1.0
