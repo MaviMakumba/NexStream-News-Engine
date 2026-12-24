@@ -5,6 +5,7 @@
 // yüklenir; session'sız kullanıcılar için paylaşımlı API anahtarı girişi gösterilir
 // (makine-makine senaryosunun manuel karşılığı).
 
+import { errorText } from "@/lib/errors";
 import { useCallback, useEffect, useState } from "react";
 import { fetchUsage } from "@/lib/api";
 import type { UsageRow } from "@/lib/types";
@@ -35,7 +36,7 @@ export default function AdminUsagePage() {
       setRows(data.sort((a, b) => b.count - a.count));
       setLoaded(true);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t.accessDenied);
+      setError(errorText(err, lang, t.accessDenied));
     } finally {
       setLoading(false);
     }

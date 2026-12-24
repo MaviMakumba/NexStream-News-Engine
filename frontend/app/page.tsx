@@ -92,9 +92,9 @@ export default function LandingPage() {
                   Önceden ikisi de /dashboard'a gidiyordu (giriş yapmış kullanıcıda hem
                   birincil hem ikincil buton aynı yere), "Demo Görüntüle" fiilen "Panele
                   Git"in kopyasıydı — 18 Ağu 2026'da kullanıcı bulgusu. */}
-              <a href="#demo" className="btn-secondary" style={{ fontSize: "0.95rem", padding: "11px 28px" }}>
+              <Link href="#demo" className="btn-secondary" style={{ fontSize: "0.95rem", padding: "11px 28px" }}>
                 {t.ctaSecondary}
-              </a>
+              </Link>
             </div>
 
             <div style={{ display: "flex", gap: 36, flexWrap: "wrap" }}>

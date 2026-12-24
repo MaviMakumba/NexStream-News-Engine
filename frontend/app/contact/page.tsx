@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@/lib/errors";
 import { useState } from "react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -26,7 +27,7 @@ export default function ContactPage() {
       await submitContact({ name: name || undefined, email, category, message, language: lang });
       setSent(true);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t.contactErrorGeneric);
+      setError(errorText(err, lang, t.contactErrorGeneric));
     } finally {
       setLoading(false);
     }
@@ -49,25 +50,25 @@ export default function ContactPage() {
           ) : (
             <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
               <div>
-                <label className="label">{t.contactNameLabel}</label>
-                <input value={name} onChange={(e) => setName(e.target.value)} className="input" />
+                <label className="label" htmlFor="contact-name">{t.contactNameLabel}</label>
+                <input id="contact-name" value={name} onChange={(e) => setName(e.target.value)} className="input" />
               </div>
               <div>
-                <label className="label">{t.contactEmailLabel}</label>
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                <label className="label" htmlFor="contact-email">{t.contactEmailLabel}</label>
+                <input id="contact-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
                        className="input" placeholder="siz@ornek.com" required autoComplete="email" />
               </div>
               <div>
-                <label className="label">{t.contactCategoryLabel}</label>
-                <select value={category} onChange={(e) => setCategory(e.target.value as "general" | "takedown")}
+                <label className="label" htmlFor="contact-category">{t.contactCategoryLabel}</label>
+                <select id="contact-category" value={category} onChange={(e) => setCategory(e.target.value as "general" | "takedown")}
                         className="input">
                   <option value="general">{t.contactCategoryGeneral}</option>
                   <option value="takedown">{t.contactCategoryTakedown}</option>
                 </select>
               </div>
               <div>
-                <label className="label">{t.contactMessageLabel}</label>
-                <textarea value={message} onChange={(e) => setMessage(e.target.value)}
+                <label className="label" htmlFor="contact-message">{t.contactMessageLabel}</label>
+                <textarea id="contact-message" value={message} onChange={(e) => setMessage(e.target.value)}
                           className="input" style={{ resize: "none", fontFamily: "inherit" }}
                           rows={6} maxLength={5000} required />
               </div>

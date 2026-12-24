@@ -6,7 +6,7 @@
     "dev": "next dev --hostname 0.0.0.0",
     "build": "next build",
     "start": "next start --hostname 0.0.0.0",
-    "test:mobile": "playwright test e2e/mobile-usability.spec.ts",
+    "test:mobile": "playwright test e2e/mobile-usability.spec.ts e2e/behavior.spec.ts e2e/keyboard.spec.ts e2e/themes.spec.ts",
     "test:unit": "node --test lib/*.test.ts"
   },
   "dependencies": {

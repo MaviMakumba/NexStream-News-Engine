@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@/lib/errors";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -38,7 +39,7 @@ export default function ResetPasswordPage() {
       await apiResetPassword(token, password);
       setDone(true);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t.resetPasswordFailed);
+      setError(errorText(err, lang, t.resetPasswordFailed));
     } finally {
       setLoading(false);
     }
@@ -84,14 +85,14 @@ export default function ResetPasswordPage() {
           ) : (
             <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
               <div>
-                <label className="label">{t.newPasswordLabel}</label>
-                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+                <label className="label" htmlFor="reset-password-1">{t.newPasswordLabel}</label>
+                <input id="reset-password-1" type="password" value={password} onChange={(e) => setPassword(e.target.value)}
                        className="input" placeholder="••••••••" required minLength={8}
                        autoComplete="new-password" />
               </div>
               <div>
-                <label className="label">{t.confirmPasswordLabel}</label>
-                <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)}
+                <label className="label" htmlFor="reset-password-2">{t.confirmPasswordLabel}</label>
+                <input id="reset-password-2" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)}
                        className="input" placeholder="••••••••" required minLength={8}
                        autoComplete="new-password" />
               </div>

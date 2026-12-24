@@ -5,7 +5,7 @@
 // yapmaz. Kullanıcı çıkış yaparsa set temizlenir (auth-context.tsx'teki
 // user null deseniyle aynı yaklaşım).
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useAuth } from "./auth-context";
 import { fetchSavedArticles, saveArticleApi, unsaveArticleApi } from "./api";
 
@@ -22,17 +22,22 @@ const SavedContext = createContext<SavedCtx>({
 export function SavedArticlesProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const [savedIds, setSavedIds] = useState<Set<number>>(new Set());
+  const inFlight = useRef<Set<number>>(new Set());
+  const userId = user?.id;
 
   useEffect(() => {
-    if (!user) { setSavedIds(new Set()); return; }
+    if (userId == null) { setSavedIds(new Set()); return; }
     fetchSavedArticles()
       .then((articles) => setSavedIds(new Set(articles.map((a) => a.id))))
       .catch(() => {});
-  }, [user]);
+  }, [userId]);
 
   const isSaved = useCallback((articleId: number) => savedIds.has(articleId), [savedIds]);
 
   const toggleSaved = useCallback(async (articleId: number) => {
+    // Çift tıklamada kaydet/sil istekleri birbirini geçip sunucuyu ters bırakıyordu.
+    if (inFlight.current.has(articleId)) return;
+    inFlight.current.add(articleId);
     const wasSaved = savedIds.has(articleId);
     // İyimser (optimistic) güncelleme — API hata verirse aşağıda geri alınır.
     setSavedIds((cur) => {
@@ -49,6 +54,8 @@ export function SavedArticlesProvider({ children }: { children: React.ReactNode 
         if (wasSaved) next.add(articleId); else next.delete(articleId);
         return next;
       });
+    } finally {
+      inFlight.current.delete(articleId);
     }
   }, [savedIds]);
 

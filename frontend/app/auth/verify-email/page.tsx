@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@/lib/errors";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { apiVerifyEmail } from "@/lib/api";
@@ -30,7 +31,7 @@ export default function VerifyEmailPage() {
       })
       .catch((err: unknown) => {
         setStatus("error");
-        setError(err instanceof Error ? err.message : t.verifyEmailFailed);
+        setError(errorText(err, lang, t.verifyEmailFailed));
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

@@ -71,6 +71,11 @@ async def run_newsletter_job() -> None:
 
 
 async def _send_digests(email_adapter) -> None:
+    """Senkron DB/SMTP işi thread'de koşar; gönderim sürerken API donmasın."""
+    await asyncio.to_thread(_send_digests_sync, email_adapter)
+
+
+def _send_digests_sync(email_adapter) -> None:
     db = SessionLocal()
     try:
         got_lock = db.execute(text("SELECT pg_try_advisory_lock(:key)"), {"key": _DIGEST_LOCK_KEY}).scalar()

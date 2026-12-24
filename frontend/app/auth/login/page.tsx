@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { errorText } from "@/lib/errors";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiLogin } from "@/lib/api";
@@ -8,9 +9,19 @@ import { useAuth } from "@/lib/auth-context";
 import { useSettings } from "@/lib/settings-context";
 import { UI } from "@/lib/i18n";
 
+/** `?next=` yalnız site içi bir yol olabilir (açık yönlendirme olmasın). */
+function nextPath(): string {
+  const next = new URLSearchParams(window.location.search).get("next") ?? "";
+  try {
+    const url = new URL(next, window.location.origin);
+    if (next.startsWith("/") && url.origin === window.location.origin) return url.pathname + url.search + url.hash;
+  } catch {}
+  return "/dashboard";
+}
+
 export default function LoginPage() {
   const router = useRouter();
-  const { login } = useAuth();
+  const { user: current, isLoading, login } = useAuth();
   const { lang } = useSettings();
   const t = UI[lang];
   const [email, setEmail] = useState("");
@@ -18,15 +29,19 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Giriş yapmış kullanıcı (ve az önce giriş yapan) hedef sayfaya gider.
+  useEffect(() => {
+    if (!isLoading && current) router.replace(nextPath());
+  }, [isLoading, current, router]);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(""); setLoading(true);
     try {
       const { user } = await apiLogin(email, password);
       login(user);
-      router.push("/dashboard");
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t.loginFailed);
+      setError(errorText(err, lang, t.loginFailed));
     } finally {
       setLoading(false);
     }
@@ -61,8 +76,8 @@ export default function LoginPage() {
         <div className="card" style={{ padding: 28 }}>
           <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
             <div>
-              <label className="label">{t.emailLabel}</label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+              <label className="label" htmlFor="login-1">{t.emailLabel}</label>
+              <input id="login-1" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
                      className="input" placeholder="siz@ornek.com" required autoComplete="email" />
             </div>
             <div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@/lib/errors";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -27,7 +28,7 @@ export default function RegisterPage() {
       login(user);
       router.push("/dashboard");
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t.registerFailed);
+      setError(errorText(err, lang, t.registerFailed));
     } finally {
       setLoading(false);
     }
@@ -62,18 +63,18 @@ export default function RegisterPage() {
         <div className="card" style={{ padding: 28 }}>
           <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
             <div>
-              <label className="label">{t.nameLabel}</label>
-              <input value={name} onChange={(e) => setName(e.target.value)}
+              <label className="label" htmlFor="register-1">{t.nameLabel}</label>
+              <input id="register-1" value={name} onChange={(e) => setName(e.target.value)}
                      className="input" placeholder={t.namePlaceholder} autoComplete="name" />
             </div>
             <div>
-              <label className="label">{t.emailLabel}</label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+              <label className="label" htmlFor="register-2">{t.emailLabel}</label>
+              <input id="register-2" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
                      className="input" placeholder="siz@ornek.com" required autoComplete="email" />
             </div>
             <div>
-              <label className="label">{t.passwordLabel}</label>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+              <label className="label" htmlFor="register-3">{t.passwordLabel}</label>
+              <input id="register-3" type="password" value={password} onChange={(e) => setPassword(e.target.value)}
                      className="input" placeholder={t.passwordHint} required minLength={8}
                      autoComplete="new-password" />
             </div>

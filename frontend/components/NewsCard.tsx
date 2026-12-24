@@ -1,5 +1,6 @@
 "use client";
 
+import { relTime } from "@/lib/time";
 import { isSummaryEcho } from "@/lib/summary-echo";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -11,15 +12,6 @@ import { useSettings } from "@/lib/settings-context";
 import { useAuth } from "@/lib/auth-context";
 import { useSavedArticles } from "@/lib/saved-context";
 import { TOPIC_LABELS, UI } from "@/lib/i18n";
-
-function relTime(iso: string, lang: "TR" | "EN") {
-  const diff = (Date.now() - new Date(iso).getTime()) / 1000;
-  const u = (n: number, tr: string, en: string) => `${Math.round(n)}${lang === "TR" ? tr : en}`;
-  if (diff < 60)    return u(diff,       "sn", "s");
-  if (diff < 3600)  return u(diff/60,    "dk", "m");
-  if (diff < 86400) return u(diff/3600,  "sa", "h");
-  return u(diff/86400, "g", "d");
-}
 
 // Kaç kaynağın bu haberi doğruladığı (quick win #1) — veri zaten backend'de
 // hesaplanıyor (corroboration_count), sadece burada gösteriliyordu.
@@ -172,11 +164,11 @@ export function NewsCard({ article }: { article: Article }) {
   }
 
   const topicLabel = article.topic ? (TOPIC_LABELS[lang]?.[article.topic] ?? article.topic) : null;
-  const entities = [
+  const entities = [...new Set([
     ...(article.entities?.persons ?? []),
     ...(article.entities?.organizations ?? []),
     ...(article.entities?.locations ?? []),
-  ].slice(0, 5);
+  ])].slice(0, 5);
 
   return (
     <article className="card animate-fade-in" style={{ cursor: "default" }}>
@@ -188,9 +180,9 @@ export function NewsCard({ article }: { article: Article }) {
           {article.source}
         </span>
         <span style={{ color: "var(--border2)", fontSize: "0.65rem" }}>•</span>
-        <span style={{ fontSize: "0.72rem", color: "var(--text3)" }}>{relTime(article.created_at, lang)}</span>
+        <span style={{ fontSize: "0.72rem", color: "var(--text3)" }}>{relTime(article.published_at ?? article.created_at, lang)}</span>
         {topicLabel && (
-          <span className="badge" style={{ background: "rgba(0,0,0,.25)", color: "var(--text3)",
+          <span className="badge" style={{ background: "var(--chip)", color: "var(--text3)",
                                            borderColor: "var(--border)" }}>
             {topicLabel}
           </span>
@@ -199,13 +191,13 @@ export function NewsCard({ article }: { article: Article }) {
         <div style={{ display: "flex", gap: 6, marginLeft: "auto" }}>
           {!!article.corroboration_count && article.corroboration_count > 0 && (
             <span className="badge" title={corroborationText(article.corroboration_count, lang)}
-                  style={{ background: "rgba(0,0,0,.25)", color: "var(--text3)", borderColor: "var(--border)" }}>
+                  style={{ background: "var(--chip)", color: "var(--text3)", borderColor: "var(--border)" }}>
               🔗 {article.corroboration_count}
             </span>
           )}
           {article.trust_score != null && (
             <span className="badge" title={trustScoreText(article.trust_score, lang, article.trust_breakdown)}
-                  style={{ background: "rgba(0,0,0,.25)", color: "var(--text3)",
+                  style={{ background: "var(--chip)", color: "var(--text3)",
                            borderColor: "var(--border)" }}>
               ✦ {article.trust_score}
             </span>
@@ -387,7 +379,7 @@ export function NewsCard({ article }: { article: Article }) {
                       // maxWidth+ellipsis: entity chip'leriyle AYNI taşma riski
                       // (bkz. yukarıdaki not) — keyfi uzunlukta entity ismi.
                       <span key={e} className="badge" title={e}
-                            style={{ background: "rgba(0,0,0,.2)", color: "var(--text3)", borderColor: "var(--border)",
+                            style={{ background: "var(--chip)", color: "var(--text3)", borderColor: "var(--border)",
                                      maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis" }}>
                         {e}
                       </span>

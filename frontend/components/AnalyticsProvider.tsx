@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import posthog from "posthog-js";
+import { stripUrlSecrets } from "@/lib/analytics-privacy";
 
 // Gerçek kullanıcı sinyali (v2.4, tek-operatörlük — roadmap madde 9).
 // NEXT_PUBLIC_POSTHOG_KEY boşsa (varsayılan) tamamen no-op — diğer opsiyonel
@@ -29,6 +30,9 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
         person_profiles: "identified_only", // anonim kullanıcı için profil oluşturma (maliyet)
         capture_pageview: false,            // pageview'ı aşağıda elle gönderiyoruz
         autocapture: true,
+        mask_all_text: true,                // tıklanan öğenin metni (API anahtarı, e-posta) gitmesin
+        disable_session_recording: true,
+        before_send: (event) => (event ? stripUrlSecrets(event) : event),
       });
       initialized.current = true;
     } catch {

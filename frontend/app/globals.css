@@ -17,6 +17,7 @@
 
 /* ── Matrix ───────────────────────────────────────────────────────── */
 [data-theme="matrix"] {
+  --chip: rgba(0, 0, 0, .25);
   --font-body: "Share Tech Mono", ui-monospace, monospace;
   --font-display: "Share Tech Mono", ui-monospace, monospace;
   --radius: 4px;
@@ -24,7 +25,7 @@
   --bg: #020806; --bg2: #04140c;
   --surface: rgba(6, 26, 16, 0.55);
   --border: rgba(34, 255, 136, 0.14); --border2: rgba(34, 255, 136, 0.4);
-  --text: #c8ffd8; --text2: #5fae7d; --text3: #41845c;
+  --text: #c8ffd8; --text2: #5fae7d; --text3: #508e69;
   --accent: #28ff9a; --accent2: #6effb0; --accent-h: #00d97a;
   --accent-soft: rgba(40, 255, 154, 0.08); --accent-line: rgba(40, 255, 154, 0.3);
   --pos: #4ade80; --neg: #ff5b5b; --neu: #d7ff5b;
@@ -35,6 +36,7 @@
 
 /* ── Godfather ────────────────────────────────────────────────────── */
 [data-theme="godfather"] {
+  --chip: rgba(0, 0, 0, .25);
   --font-body: Georgia, "Times New Roman", serif;
   --font-display: "Playfair Display", Georgia, serif;
   --radius: 6px;
@@ -42,10 +44,10 @@
   --bg: #0a0704; --bg2: #150d06;
   --surface: rgba(30, 21, 11, 0.6);
   --border: rgba(200, 162, 74, 0.16); --border2: rgba(200, 162, 74, 0.42);
-  --text: #f2e3c4; --text2: #b59a6a; --text3: #8b744e;
-  --accent: #c8a24a; --accent2: #ba6a64; --accent-h: #e0bb63;
+  --text: #f2e3c4; --text2: #b59a6a; --text3: #95815e;
+  --accent: #c8a24a; --accent2: #c07670; --accent-h: #e0bb63;
   --accent-soft: rgba(200, 162, 74, 0.09); --accent-line: rgba(200, 162, 74, 0.32);
-  --pos: #b9c46a; --neg: #c4564a; --neu: #d2a34a;
+  --pos: #b9c46a; --neg: #cd6f65; --neu: #d2a34a;
   --pos-bg: rgba(185, 196, 106, .1); --neg-bg: rgba(196, 86, 74, .1); --neu-bg: rgba(210, 163, 74, .1);
   --glow: rgba(200, 162, 74, .2); --glow2: rgba(156, 42, 34, .14);
   --grid: rgba(200, 162, 74, .045);
@@ -53,6 +55,7 @@
 
 /* ── Blade Runner / Cyberpunk ─────────────────────────────────────── */
 [data-theme="cyberpunk"] {
+  --chip: rgba(0, 0, 0, .25);
   --font-body: "Inter", sans-serif;
   --font-display: "Orbitron", "Inter", sans-serif;
   --radius: 6px;
@@ -60,7 +63,7 @@
   --bg: #07020f; --bg2: #0d0420;
   --surface: rgba(22, 8, 42, 0.55);
   --border: rgba(255, 70, 200, 0.16); --border2: rgba(70, 224, 255, 0.4);
-  --text: #ffe3fb; --text2: #c79ad0; --text3: #90689c;
+  --text: #ffe3fb; --text2: #c79ad0; --text3: #9771a2;
   --accent: #ff46c8; --accent2: #46e0ff; --accent-h: #ff6fd6;
   --accent-soft: rgba(255, 70, 200, 0.08); --accent-line: rgba(70, 224, 255, 0.32);
   --pos: #46ffb0; --neg: #ff5b8a; --neu: #ffe14a;
@@ -71,6 +74,7 @@
 
 /* ── Dune ─────────────────────────────────────────────────────────── */
 [data-theme="dune"] {
+  --chip: rgba(0, 0, 0, .25);
   --font-body: "Inter", sans-serif;
   --font-display: "Cinzel", Georgia, serif;
   --radius: 8px;
@@ -78,10 +82,10 @@
   --bg: #0e0905; --bg2: #1a1109;
   --surface: rgba(42, 29, 15, 0.58);
   --border: rgba(224, 166, 78, 0.16); --border2: rgba(224, 166, 78, 0.42);
-  --text: #f3e2c2; --text2: #c2a06a; --text3: #917448;
+  --text: #f3e2c2; --text2: #c2a06a; --text3: #9d835c;
   --accent: #e0a64e; --accent2: #ff7a2a; --accent-h: #f0b85f;
   --accent-soft: rgba(224, 166, 78, 0.09); --accent-line: rgba(224, 166, 78, 0.32);
-  --pos: #c4c46a; --neg: #e0593a; --neu: #f0b84a;
+  --pos: #c4c46a; --neg: #e46d52; --neu: #f0b84a;
   --pos-bg: rgba(196, 196, 106, .1); --neg-bg: rgba(224, 89, 58, .1); --neu-bg: rgba(240, 184, 74, .1);
   --glow: rgba(224, 166, 78, .22); --glow2: rgba(255, 122, 42, .16);
   --grid: rgba(224, 166, 78, .05);
@@ -89,6 +93,7 @@
 
 /* ── Star Wars ────────────────────────────────────────────────────── */
 [data-theme="starwars"] {
+  --chip: rgba(0, 0, 0, .25);
   --font-body: "Inter", sans-serif;
   --font-display: "Russo One", "Inter", sans-serif;
   --radius: 4px;
@@ -96,7 +101,7 @@
   --bg: #010207; --bg2: #04060f;
   --surface: rgba(9, 13, 28, 0.58);
   --border: rgba(255, 232, 31, 0.14); --border2: rgba(78, 163, 255, 0.4);
-  --text: #eef2ff; --text2: #9fb0d0; --text3: #657696;
+  --text: #eef2ff; --text2: #9fb0d0; --text3: #6e7e9c;
   --accent: #ffe81f; --accent2: #4ea3ff; --accent-h: #fff04a;
   --accent-soft: rgba(255, 232, 31, 0.08); --accent-line: rgba(255, 232, 31, 0.3);
   --pos: #5bff9a; --neg: #ff4a4a; --neu: #ffe81f;
@@ -107,6 +112,7 @@
 
 /* ── Spider-Man ───────────────────────────────────────────────────── */
 [data-theme="spiderman"] {
+  --chip: rgba(0, 0, 0, .25);
   --font-body: "Inter", sans-serif;
   --font-display: "Bangers", "Inter", sans-serif;
   --radius: 12px;
@@ -114,8 +120,8 @@
   --bg: #0a0712; --bg2: #110a1f;
   --surface: rgba(26, 13, 32, 0.58);
   --border: rgba(230, 34, 48, 0.18); --border2: rgba(43, 111, 255, 0.42);
-  --text: #ffe9ea; --text2: #c89aa0; --text3: #966d74;
-  --accent: #f32e3c; --accent2: #2b6fff; --accent-h: #ff3a48;
+  --text: #ffe9ea; --text2: #c89aa0; --text3: #9c767c;
+  --accent: #f43f4c; --accent2: #3e7cff; --accent-h: #ff3a48;
   --accent-soft: rgba(230, 34, 48, 0.09); --accent-line: rgba(43, 111, 255, 0.34);
   --pos: #46e09a; --neg: #ff4a5a; --neu: #ffc24a;
   --pos-bg: rgba(70, 224, 154, .1); --neg-bg: rgba(255, 74, 90, .1); --neu-bg: rgba(255, 194, 74, .1);
@@ -125,6 +131,7 @@
 
 /* ── Batman ───────────────────────────────────────────────────────── */
 [data-theme="batman"] {
+  --chip: rgba(0, 0, 0, .25);
   --font-body: "Inter", sans-serif;
   --font-display: "Oswald", "Inter", sans-serif;
   --radius: 2px;
@@ -132,8 +139,8 @@
   --bg: #050608; --bg2: #0b0e14;
   --surface: rgba(16, 20, 28, 0.6);
   --border: rgba(255, 210, 74, 0.13); --border2: rgba(255, 210, 74, 0.36);
-  --text: #e7ecf3; --text2: #9aa6b6; --text3: #6d7888;
-  --accent: #ffd24a; --accent2: #6f8196; --accent-h: #ffe07a;
+  --text: #e7ecf3; --text2: #9aa6b6; --text3: #778190;
+  --accent: #ffd24a; --accent2: #78899c; --accent-h: #ffe07a;
   --accent-soft: rgba(255, 210, 74, 0.07); --accent-line: rgba(255, 210, 74, 0.3);
   --pos: #6fd99a; --neg: #e05a5a; --neu: #ffd24a;
   --pos-bg: rgba(111, 217, 154, .1); --neg-bg: rgba(224, 90, 90, .1); --neu-bg: rgba(255, 210, 74, .1);
@@ -143,6 +150,7 @@
 
 /* ── Wolfenstein ──────────────────────────────────────────────────── */
 [data-theme="wolfenstein"] {
+  --chip: rgba(0, 0, 0, .25);
   --font-body: "Oswald", "Inter", sans-serif;
   --font-display: "Black Ops One", "Oswald", sans-serif;
   --radius: 0px;
@@ -150,10 +158,10 @@
   --bg: #0a0605; --bg2: #140807;
   --surface: rgba(30, 14, 12, 0.6);
   --border: rgba(210, 59, 34, 0.18); --border2: rgba(200, 146, 58, 0.42);
-  --text: #f0ddd0; --text2: #c08a72; --text3: #9d6c59;
-  --accent: #e14b2e; --accent2: #c8923a; --accent-h: #ef5a3a;
+  --text: #f0ddd0; --text2: #c08a72; --text3: #a37563;
+  --accent: #e3583d; --accent2: #c8923a; --accent-h: #ef5a3a;
   --accent-soft: rgba(210, 59, 34, 0.1); --accent-line: rgba(200, 146, 58, 0.34);
-  --pos: #b9a44a; --neg: #e0452a; --neu: #d2923a;
+  --pos: #b9a44a; --neg: #e35941; --neu: #d2923a;
   --pos-bg: rgba(185, 164, 74, .1); --neg-bg: rgba(224, 69, 42, .1); --neu-bg: rgba(210, 146, 58, .1);
   --glow: rgba(210, 59, 34, .22); --glow2: rgba(200, 146, 58, .16);
   --grid: rgba(200, 146, 58, .05);
@@ -172,6 +180,7 @@
    seviyesi korunuyor (bkz. eski #f3f1ec), sadece ton tazelendi. Text/accent
    kontrastı WCAG AA'yı koruyacak şekilde ayarlandı. */
 [data-theme="day"] {
+  --chip: rgba(0, 0, 0, .05);
   --font-body: "Inter", sans-serif;
   --font-display: "Newsreader", Georgia, serif;
   --radius: 8px;
@@ -179,12 +188,12 @@
   --bg: #f5f1e8; --bg2: #eae4d6;
   --surface: rgba(255, 253, 249, 0.82);
   --border: rgba(23, 20, 15, 0.14); --border2: rgba(195, 30, 42, 0.35);
-  --text: #1c1a16; --text2: #4b463c; --text3: #6b6558;
+  --text: #1c1a16; --text2: #4b463c; --text3: #655f52;
   /* accent2 kasıtlı accent'e yakın (mor/mavi gradyan klişesinden kaçış —
      gradient-text/gradient-border neredeyse tek renge düşer). */
   --accent: #c31e2a; --accent2: #8f1620; --accent-h: #9c1620;
   --accent-soft: rgba(195, 30, 42, 0.08); --accent-line: rgba(195, 30, 42, 0.32);
-  --pos: #15803d; --neg: #c62222; --neu: #b45309;
+  --pos: #127036; --neg: #c62222; --neu: #a34a07;
   --pos-bg: rgba(21, 128, 61, .08); --neg-bg: rgba(198, 34, 34, .08); --neu-bg: rgba(180, 83, 9, .08);
   --glow: rgba(195, 30, 42, .1); --glow2: rgba(195, 30, 42, .06);
   --grid: rgba(23, 20, 15, .05);
@@ -192,6 +201,7 @@
 
 /* ── Night (dark sibling of Day — same calm/no-effect family) ──────── */
 [data-theme="night"] {
+  --chip: rgba(0, 0, 0, .25);
   --font-body: "Inter", sans-serif;
   --font-display: "Inter", sans-serif;
   --radius: 14px;
@@ -356,7 +366,7 @@ select option {
   .btn-danger:hover { border-color: var(--neg); box-shadow: 0 0 12px var(--neg-bg); color: var(--neg); }
 
   .input {
-    width: 100%; background: rgba(0, 0, 0, 0.22);
+    width: 100%; background: var(--chip);
     border: 1px solid var(--border); border-radius: var(--radius);
     padding: 9px 14px; color: var(--text); font-size: 0.875rem;
     font-family: var(--font-body); backdrop-filter: blur(4px);
@@ -393,7 +403,7 @@ select option {
     display: inline-flex; align-items: center; gap: 5px;
     padding: 6px 10px; min-height: 30px; border-radius: calc(var(--radius) * 0.6);
     font-size: 0.74rem; font-weight: 600; color: var(--text2);
-    background: rgba(0, 0, 0, 0.1); border: 1px solid var(--border2);
+    background: var(--chip); border: 1px solid var(--border2);
     cursor: pointer; line-height: 1; white-space: nowrap;
     transition: border-color 0.15s, color 0.15s, background-color 0.15s;
   }

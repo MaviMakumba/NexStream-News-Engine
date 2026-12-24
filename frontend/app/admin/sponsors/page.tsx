@@ -5,6 +5,7 @@
 // ekleme/deaktif etme sadece admin rolüne açık (backend require_admin ile korunur).
 // Session'sız kullanıcılar için paylaşımlı API anahtarı girişi gösterilir.
 
+import { errorText } from "@/lib/errors";
 import { useCallback, useEffect, useState } from "react";
 import {
   activateSponsor, createSponsor, deactivateSponsor, deleteSponsorPermanently,
@@ -54,7 +55,7 @@ export default function AdminSponsorsPage() {
       const data = await fetchSponsors(c);
       setSponsors(data); setLoaded(true);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t.accessDenied);
+      setError(errorText(err, lang, t.accessDenied));
     } finally {
       setLoading(false);
     }
@@ -78,7 +79,7 @@ export default function AdminSponsorsPage() {
       setName(""); setUrl(""); setMessage("");
       await load();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t.genericError);
+      setError(errorText(err, lang, t.genericError));
     } finally {
       setSaving(false);
     }
@@ -86,18 +87,18 @@ export default function AdminSponsorsPage() {
 
   async function handleDeactivate(id: number) {
     try { await deactivateSponsor(creds, id); await load(); }
-    catch (err: unknown) { setError(err instanceof Error ? err.message : t.genericError); }
+    catch (err: unknown) { setError(errorText(err, lang, t.genericError)); }
   }
 
   async function handleActivate(id: number) {
     try { await activateSponsor(creds, id); await load(); }
-    catch (err: unknown) { setError(err instanceof Error ? err.message : t.genericError); }
+    catch (err: unknown) { setError(errorText(err, lang, t.genericError)); }
   }
 
   async function handleDeletePermanent(id: number) {
     if (!window.confirm(t.deleteSponsorConfirm)) return;
     try { await deleteSponsorPermanently(creds, id); await load(); }
-    catch (err: unknown) { setError(err instanceof Error ? err.message : t.genericError); }
+    catch (err: unknown) { setError(errorText(err, lang, t.genericError)); }
   }
 
   const activeSponsor   = sponsors.find((s) => s.is_active);

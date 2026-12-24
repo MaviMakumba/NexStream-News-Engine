@@ -145,6 +145,9 @@ class NewsRepository(NewsRepositoryPort):
         rows = self.db.query(NewsORM).all()
         return [self._to_domain(row) for row in rows]
 
+    def count_unanalyzed(self) -> int:
+        return self.db.query(func.count(NewsORM.id)).filter(NewsORM.entities.is_(None)).scalar() or 0
+
     def get_unanalyzed_articles(self, limit: int = 5) -> List[Article]:
         rows = (
             self.db.query(NewsORM)

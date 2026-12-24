@@ -11,7 +11,7 @@ from bs4 import BeautifulSoup
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import List, Optional
-from src.adapters.scrapers.http_identity import BROWSER_USER_AGENT
+from src.adapters.scrapers.http_identity import BROWSER_USER_AGENT, FEED_READER_USER_AGENT
 from src.domain.ports.scraper_port import NewsScraperPort
 from src.domain.models.article import Article
 from src.domain.policies.ingest_policy import sort_newest_first
@@ -235,6 +235,8 @@ class BBCSportScraper(BaseRssScraper):
 
 
 class GuardianTechScraper(BaseRssScraper):
+    _USER_AGENT = FEED_READER_USER_AGENT
+
     def __init__(self):
         self.url = "https://www.theguardian.com/technology/rss"
         self.source_name = "Guardian Tech"
@@ -312,6 +314,8 @@ class DunyaScraper(BaseRssScraper):
 
 
 class CoinDeskScraper(BaseRssScraper):
+    _USER_AGENT = FEED_READER_USER_AGENT
+
     def __init__(self):
         # kripto/finans
         self.url = "https://www.coindesk.com/arc/outboundfeeds/rss/"

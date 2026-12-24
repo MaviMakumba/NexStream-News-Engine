@@ -9,6 +9,7 @@
 // (backend PATCH /admin/users/{id}/role require_admin ister) — moderator için rol
 // sütunu salt-okunur rozet olarak gösterilir.
 
+import { errorText } from "@/lib/errors";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchUsers, updateUserActive, updateUserRole, updateUserTier } from "@/lib/api";
 import type { AdminUser, Role } from "@/lib/types";
@@ -88,7 +89,7 @@ export default function AdminUsersPage() {
       setTotal(data.total);
       setLoaded(true);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t.accessDenied);
+      setError(errorText(err, lang, t.accessDenied));
     } finally {
       setLoading(false);
     }
@@ -106,7 +107,7 @@ export default function AdminUsersPage() {
       await updateUserRole(creds, targetId, role);
       setUsers((prev) => prev.map((u) => (u.id === targetId ? { ...u, role } : u)));
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t.roleUpdateError);
+      setError(errorText(err, lang, t.roleUpdateError));
     } finally {
       setSavingId(null);
     }
@@ -122,7 +123,7 @@ export default function AdminUsersPage() {
       await updateUserTier(creds, targetId, newTier);
       setUsers((prev) => prev.map((u) => (u.id === targetId ? { ...u, tier: newTier } : u)));
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t.tierUpdateError);
+      setError(errorText(err, lang, t.tierUpdateError));
     } finally {
       setSavingTierId(null);
     }
@@ -140,7 +141,7 @@ export default function AdminUsersPage() {
       await updateUserActive(creds, target.id, nextActive);
       setUsers((prev) => prev.map((u) => (u.id === target.id ? { ...u, is_active: nextActive } : u)));
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t.activeUpdateError);
+      setError(errorText(err, lang, t.activeUpdateError));
     } finally {
       setSavingActiveId(null);
     }

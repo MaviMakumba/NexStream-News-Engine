@@ -6,6 +6,7 @@
 // eşleştirerek cevaplandı; artık tek ekran. Erişim deseni contact-messages
 // sayfasıyla aynı: moderator+ oturumu otomatik, yoksa paylaşımlı API anahtarı.
 
+import { errorText } from "@/lib/errors";
 import { useCallback, useEffect, useState } from "react";
 import { fetchSecurityEvents, type AdminCreds, type SecurityEventFilters } from "@/lib/api";
 import type { SecurityEvent } from "@/lib/types";
@@ -68,7 +69,7 @@ export default function AdminSecurityPage() {
     try {
       setEvents(await fetchSecurityEvents(c, filters)); setLoaded(true);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t.accessDenied);
+      setError(errorText(err, lang, t.accessDenied));
     } finally {
       setLoading(false);
     }

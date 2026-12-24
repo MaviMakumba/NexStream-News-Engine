@@ -94,9 +94,20 @@ async def _process(scraper):
         await service.update_news_from_source(scraper, max_new_articles=cap, daily_cap=_daily_cap_for(scraper))
 
 
+def _pending_count() -> int:
+    db = SessionLocal()
+    try:
+        return NewsRepository(db).count_unanalyzed()
+    finally:
+        db.close()
+
+
 def _analyze_batch(failures: Counter) -> int:
     with _news_service() as service:
         return service.analyze_pending(settings.analysis_batch_size, failures)
+
+
+_PENDING_POLL_SECONDS = 30
 
 
 async def analysis_loop():
@@ -107,15 +118,28 @@ async def analysis_loop():
     failures: Counter = Counter()
     loop = asyncio.get_running_loop()
     while True:
-        completed = 0
         try:
-            completed = await loop.run_in_executor(None, _analyze_batch, failures)
+            await loop.run_in_executor(None, _analyze_batch, failures)
         except Exception as e:
             logger.error("Analiz döngüsü hatası: %s", e)
-        full_batch = completed >= settings.analysis_batch_size
-        await asyncio.sleep(
-            settings.groq_request_interval_seconds if full_batch else settings.analysis_max_wait_seconds
-        )
+        await _wait_for_batch(loop)
+
+
+async def _wait_for_batch(loop) -> None:
+    """Tam parti birikene ya da azami bekleme dolana dek bekler.
+
+    Tek uzun uyku kullanılmaz: başta 2 haberlik partiden sonra uyuyan döngü, arkasından
+    gelen 370 haberi 18 dakika görmemişti (24 Ara 2026)."""
+    waited = settings.groq_request_interval_seconds
+    await asyncio.sleep(waited)
+    while waited < settings.analysis_max_wait_seconds:
+        try:
+            if await loop.run_in_executor(None, _pending_count) >= settings.analysis_batch_size:
+                return
+        except Exception as e:
+            logger.error("Bekleyen analiz sayılamadı: %s", e)
+        await asyncio.sleep(_PENDING_POLL_SECONDS)
+        waited += _PENDING_POLL_SECONDS
 
 
 def _is_stale_command(timestamp_ms: Optional[int], now: Optional[float] = None) -> bool:

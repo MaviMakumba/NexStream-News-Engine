@@ -13,6 +13,17 @@ durumun özeti + gerçekten bekleyen işlerin kısa listesi kaldı.
 
 ---
 
+## 24 Aralık 2026 — tam tarama
+
+- **Yavaş akış:** Groq ücretsiz sınırı model başına 100 istek/güne inmişti; haber başına bir istek atan worker
+  14,4 dakikada bir haber işliyordu. Alım ve analiz ayrıldı, 8'li parti (PR #276). Yayından 1 dakika sonra 135 yeni haber.
+  İkinci PR: döngü kısmi partiden sonra 18 dk uyuyordu, artık parti dolunca uyanır.
+- **Mail linkleri:** `API_BASE_URL` hiç geçirilmediği için linkler localhost'a gidiyordu.
+- **CNN Türk** Türkiye saatini GMT diye etiketliyordu; mevcut satırlar DB'de 3 saat geri alındı.
+- Arayüz: geçici hatada oturum kapanması, filtre yarışı, boş/hata mesajları, Türkçe hata metinleri, 404 sayfası,
+  Geri tuşu, çift tıklama, 20 mesajlık sohbet sınırı, günlük piyasa yüzdesi, 9 temada kontrast, klavye.
+- Git geçmişi gitleaks ile tarandı: sızıntı yok.
+
 ## TAMAMLANAN ÖZELLİKLER (v1.2.0)
 
 ### Hybrid Search

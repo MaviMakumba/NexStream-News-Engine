@@ -238,3 +238,49 @@ def test_old_usage_rows_are_deleted():
     session.commit()
     assert UserRepository(session).delete_usage_before(now - timedelta(days=90)) == 1
     assert session.query(UsageLogORM).count() == 1
+
+
+def test_pending_count(db):
+    repo = NewsRepository(db)
+    repo.save_article(_article("https://x/1"))
+    repo.save_article(_article("https://x/2"))
+    assert repo.count_unanalyzed() == 2
+
+
+@pytest.mark.parametrize("keyword,title", [
+    ("Israel", "Israel and Iran talks"), ("instagram", "Instagram down"), ("İRAN", "İran'da deprem"), ("ışık", "IŞIK festivali"),
+])
+def test_keyword_matches_in_both_languages(keyword, title):
+    from src.domain.services.subscriber_matching import matched_keyword
+    assert matched_keyword(_article(title=title), [keyword]) == keyword
+
+
+def test_stripe_object_is_converted_to_dict():
+    import stripe
+    from src.adapters.api.routers.billing_router import _as_dict
+    obj = stripe.StripeObject.construct_from({"customer": "c", "metadata": {"user_id": "1"}}, "k")
+    assert _as_dict(obj).get("metadata", {}).get("user_id") == "1"
+
+
+@pytest.mark.parametrize("previous,frequency,sent", [
+    (None, "daily", True),
+    (SimpleNamespace(is_active=True, frequency="daily"), "daily", False),
+    (SimpleNamespace(is_active=False, frequency="daily"), "daily", True),
+    (None, "never", False),
+])
+def test_welcome_mail_only_for_new_subscribers(app_client, previous, frequency, sent):
+    from fastapi.testclient import TestClient
+    from src.adapters.api.routers import subscription_router as sr
+    from src.main import app
+    repo = MagicMock()
+    repo.get_by_email.return_value = previous
+    repo.save_subscriber.return_value = SimpleNamespace(email="a@x.com", frequency=frequency, is_active=True)
+    app.dependency_overrides[sr._get_repo] = lambda: repo
+    app.dependency_overrides[sr._get_user_repo] = lambda: MagicMock()
+    try:
+        with patch.object(sr, "api_key_matches", return_value=True), patch.object(sr, "get_email_adapter") as mail:
+            res = TestClient(app).post("/subscriptions/", json={"email": "a@x.com", "frequency": frequency})
+    finally:
+        app.dependency_overrides.clear()
+    assert res.status_code == 201
+    assert mail.return_value.send_welcome.called is sent

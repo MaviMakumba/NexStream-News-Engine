@@ -138,9 +138,9 @@ AWS satırları tarihseldir; prod Google Cloud'da. R2 yedeği kullanıcı karar�
 
 | Alan | Neden bakılamadı | Nasıl bakılır |
 |---|---|---|
-| ⬜ 10 temanın 8'i (ikisi yalnız betikle), telefonda tüm temalar | tur yarıda kesildi | her temada ana sayfa + pano ekran görüntüsü, kontrast ölçümü |
-| ⬜ Klavyeyle gezinme / odak sırası, metin okuma düğmesi | tur kesildi | Tab ile tüm sayfalar |
-| ⬜ Dil ve performans ayarının yenilemeden sonra kalması | tur kesildi | ayarla → yenile |
+| ✅ 10 temanın hepsi, 5 ekran genişliği (`e2e/themes.spec.ts`, CI'da) — eski not: 10 temanın 8'i (ikisi yalnız betikle), telefonda tüm temalar | tur yarıda kesildi | her temada ana sayfa + pano ekran görüntüsü, kontrast ölçümü |
+| ✅ Klavyeyle gezinme (`e2e/keyboard.spec.ts`, CI'da); ⬜ metin okuma düğmesi | tur kesildi | Tab ile tüm sayfalar |
+| ✅ Dil, tema ve performans ayarının yenilemeden sonra kalması | tur kesildi | ayarla → yenile |
 | ⬜ Gerçek mailler: doğrulama, sıfırlama, bülten, abonelikten çıkma | posta kutusu gerekir | kullanıcının kutusuyla uçtan uca |
 | ⬜ Pro üye canlı akışı: Soru Sor, canlı akış, push, dışa aktarma | Pro hesap + Groq kotası | geçici Pro hesap, burst atma |
 | ⬜ Yönetim paneli: sponsor ekle/sil, "okundu", 404/429/yavaş yanıt | taklit API ile kısmen | gerçek backend ile |
@@ -148,7 +148,7 @@ AWS satırları tarihseldir; prod Google Cloud'da. R2 yedeği kullanıcı karar�
 | ⬜ Konteyner imajı ve git geçmişi güvenlik taraması | araç çalıştırılmadı | trivy / gitleaks |
 | ⬜ Firefox, Safari, gerçek telefon | yalnız Edge kullanıldı | elle |
 
-**Bulunup düzeltilmeyi bekleyen arayüz işleri:** oturumun geçici hatada kapanması · filtre yarışı ·
-hata/boş liste mesajları ve Türkçe hata metinleri · `#demo` sonrası Geri tuşu · 404 sayfası · her bülten
-kaydında hoş geldin maili · PostHog'un CSP'ye takılması (açmadan önce URL'deki token temizlenmeli) ·
-piyasa yüzdesinin günlük olmaması · Stripe düğmeleri · Kurumsal "İletişime Geç" bağlantısı.
+**Hâlâ açık (24 Ara akşamı):** hesap sayfasında parola/isim değiştirme · anlamsız aramada alaka eşiği ·
+README'deki "17 kaynak" (gerçekte 28) · bülten işinde ikinci worker'ın geç uyanma ihtimali ·
+sıfırlama/doğrulama maillerine alıcı başına sınır · API'nin Redpanda/Chroma yokken açılamaması ·
+bazı ayarların prod compose'a geçirilmemesi (`UNSUBSCRIBE_TOKEN_SECRET`, `SOURCE_DAILY_CAPS`, `RAG_FETCH_ENABLED`).

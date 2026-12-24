@@ -71,7 +71,8 @@ export function useLiveFeed(enabled: boolean = true) {
         try {
           const msg = JSON.parse(event.data);
           if (msg.type === "article" && msg.data) {
-            setArticles((prev) => [msg.data as LiveArticle, ...prev].slice(0, MAX_ITEMS));
+            const incoming = msg.data as LiveArticle;
+            setArticles((prev) => [incoming, ...prev.filter((a) => a.id !== incoming.id)].slice(0, MAX_ITEMS));
           }
           // type: "ping" — sadece bağlantıyı canlı tutar, gösterilecek veri yok.
         } catch {

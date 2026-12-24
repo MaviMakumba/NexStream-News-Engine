@@ -8,6 +8,7 @@
 // Okundu işaretleme hassas bir mutasyon değil, moderator da yapabilir
 // (backend'de sponsor CRUD'un aksine require_admin yok).
 
+import { errorText } from "@/lib/errors";
 import { useCallback, useEffect, useState } from "react";
 import { fetchContactMessages, markContactMessageRead, type AdminCreds } from "@/lib/api";
 import type { ContactMessage } from "@/lib/types";
@@ -36,7 +37,7 @@ export default function AdminContactMessagesPage() {
       const data = await fetchContactMessages(c);
       setMessages(data); setLoaded(true);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t.accessDenied);
+      setError(errorText(err, lang, t.accessDenied));
     } finally {
       setLoading(false);
     }
@@ -49,7 +50,7 @@ export default function AdminContactMessagesPage() {
 
   async function handleMarkRead(id: number) {
     try { await markContactMessageRead(creds, id); await load(); }
-    catch (err: unknown) { setError(err instanceof Error ? err.message : t.genericError); }
+    catch (err: unknown) { setError(errorText(err, lang, t.genericError)); }
   }
 
   const categoryLabel = (c: ContactMessage["category"]) =>

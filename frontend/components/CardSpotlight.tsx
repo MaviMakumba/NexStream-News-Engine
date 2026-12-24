@@ -66,12 +66,12 @@ export function CardSpotlight() {
             </span>
             <span style={{ color: "var(--border2)", fontSize: "0.65rem" }}>•</span>
             <span style={{ fontSize: "0.72rem", color: "var(--text3)" }}>2{lang === "TR" ? "sa" : "h"}</span>
-            <span className="badge" style={{ background: "rgba(0,0,0,.06)", color: "var(--text3)", borderColor: "var(--border)" }}>
+            <span className="badge" style={{ background: "var(--chip)", color: "var(--text3)", borderColor: "var(--border)" }}>
               {t.spotlightMockTopic}
             </span>
             <SentimentBadge label="Neutral" />
             <span style={{ marginLeft: "auto", position: "relative", display: "inline-block" }}>
-              <span className="badge" style={{ background: "rgba(0,0,0,.06)", color: "var(--text3)", borderColor: "var(--border)" }}>
+              <span className="badge" style={{ background: "var(--chip)", color: "var(--text3)", borderColor: "var(--border)" }}>
                 ✦ 82
               </span>
               <Pin n={2} />
