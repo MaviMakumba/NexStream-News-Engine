@@ -127,7 +127,7 @@ def test_subscription_lists_are_bounded(keywords):
     (ConnectionError("net"), True),
 ])
 def test_only_dead_push_subscriptions_are_dropped(error, keep):
-    sub = SimpleNamespace(endpoint="https://p/1", p256dh="k", auth="a")
+    sub = SimpleNamespace(endpoint="https://fcm.googleapis.com/1", p256dh="k", auth="a")
     with patch.object(pywebpush_adapter, "webpush", side_effect=error) as send:
         assert pywebpush_adapter.PyWebPushAdapter().send(sub, "t", "b", "u") is keep
     assert send.call_args.kwargs["timeout"] == 10
@@ -148,3 +148,93 @@ def test_pool_skips_a_removed_model():
             _pool(a={"side_effect": AnalysisError("404")}).analyze_or_raise("x")
     finally:
         groq_pool._cooldown_until.clear()
+
+
+@pytest.mark.parametrize("url,allowed", [
+    ("https://fcm.googleapis.com/fcm/send/abc", True),
+    ("https://wns2-am3p.notify.windows.com/w/?token=x", True),
+    ("https://web.push.apple.com/x", True),
+    ("http://fcm.googleapis.com/x", False),
+    ("http://chromadb:8000/api", False),
+    ("https://169.254.169.254/", False),
+    ("https://fcm.googleapis.com.evil.com/x", False),
+    ("https://evilnotify.windows.com/x", False),
+    ("https://fcm.googleapis.com@evil.com/x", False),
+    ("https://fcm.googleapis.com:8000/x", False),
+    ("https://fcm.googleapis.com:bad/x", False),
+])
+def test_push_goes_only_to_known_push_services(url, allowed):
+    from src.domain.policies.push_endpoint_policy import is_allowed_push_endpoint
+    assert is_allowed_push_endpoint(url) is allowed
+    sub = SimpleNamespace(endpoint=url, p256dh="k", auth="a")
+    with patch.object(pywebpush_adapter, "webpush") as send:
+        assert pywebpush_adapter.PyWebPushAdapter().send(sub, "t", "b", "u") is allowed
+    assert send.called is allowed
+
+
+@pytest.mark.parametrize("session_user,status", [(None, 403), (2, 403), (1, 200)])
+def test_privileged_address_is_verified_only_from_its_own_session(session_user, status):
+    from fastapi.testclient import TestClient
+    from src.adapters.api.routers import auth_router
+    from src.main import app
+    from src.infrastructure.config.database import get_db
+
+    boss = User(id=1, email="boss@x.com", password_hash="h")
+    repo = MagicMock()
+    repo.get_verification_token.return_value = SimpleNamespace(
+        used=False, user_id=1, expires_at=datetime.now(timezone.utc) + timedelta(hours=1))
+    repo.get_by_id.return_value = boss
+    current = User(id=session_user, email="z@x.com", password_hash="h") if session_user else None
+    app.dependency_overrides[auth_router.get_optional_user] = lambda: current
+    app.dependency_overrides[get_db] = lambda: MagicMock()
+    try:
+        with patch.object(auth_router, "UserRepository", return_value=repo), \
+             patch.object(auth_router.settings, "owner_emails", "boss@x.com"):
+            assert TestClient(app).post("/auth/verify-email", json={"token": "t"}).status_code == status
+    finally:
+        app.dependency_overrides.clear()
+    assert repo.mark_email_verified.called is (status == 200)
+
+
+def test_quota_applies_only_to_api_key_requests():
+    from fastapi import HTTPException
+    user = User(id=1, email="a@x.com", password_hash="h")
+    repo = MagicMock(get_daily_usage_count=MagicMock(return_value=100))
+    with patch.object(auth_utils, "UserRepository", return_value=repo):
+        assert auth_utils.check_tier_limit(user=user, db=MagicMock(), x_user_key=None) is user
+        with pytest.raises(HTTPException) as e:
+            auth_utils.check_tier_limit(user=user, db=MagicMock(), x_user_key="nxs_k")
+    assert e.value.status_code == 429
+
+
+@pytest.mark.parametrize("root,url,expected", [
+    ("/api", "/api/api/v1/news", "/api/v1/news"),
+    ("/api", "/api/admin/users", "/admin/users"),
+    ("", "/api/v1/news", "/api/v1/news"),
+])
+def test_app_path_ignores_the_proxy_prefix(root, url, expected):
+    from src.main import app_path
+    assert app_path(SimpleNamespace(url=SimpleNamespace(path=url), scope={"root_path": root})) == expected
+
+
+def test_usage_is_logged_behind_the_proxy_prefix():
+    """Prod `--root-path /api` ile çalışır; testler öneksiz koştuğu için hata görünmüyordu."""
+    from fastapi.testclient import TestClient
+    from src import main
+    from unittest.mock import AsyncMock
+    with patch.object(main, "_log_api_usage", new=AsyncMock()) as log:
+        TestClient(main.app, root_path="/api").get("/api/api/v1/yok", headers={"X-User-Key": "nxs_k"})
+    assert log.call_args.args[:3] == ("nxs_k", "/api/v1/yok", "GET")
+
+
+def test_old_usage_rows_are_deleted():
+    from src.adapters.repositories.orm_models import UsageLogORM
+    engine = create_engine("sqlite://")
+    UsageLogORM.__table__.create(engine)
+    session = sessionmaker(bind=engine)()
+    now = datetime.now(timezone.utc)
+    for i, days in enumerate((1, 100), 1):
+        session.add(UsageLogORM(id=i, endpoint="/x", method="GET", status_code=200, response_ms=1.0, created_at=now - timedelta(days=days)))
+    session.commit()
+    assert UserRepository(session).delete_usage_before(now - timedelta(days=90)) == 1
+    assert session.query(UsageLogORM).count() == 1

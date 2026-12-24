@@ -223,6 +223,13 @@ def _audit_db():
     return SessionLocal()
 
 
+def app_path(request: Request) -> str:
+    """`--root-path /api` öneki olmadan uygulama içi yol. Prod'da `request.url.path`
+    "/api/api/v1/..." olduğu için önek kontrolleri hiç eşleşmiyor, kota ve yetki
+    günlüğü sessizce çalışmıyordu."""
+    return request.url.path.removeprefix(request.scope.get("root_path", ""))
+
+
 async def _rate_limit_handler(request: Request, exc: RateLimitExceeded):
     """slowapi 429'u + güvenlik günlüğüne `rate_limited` (13 Eyl 2026, abuse)."""
     db = _audit_db()
@@ -237,7 +244,7 @@ async def _rate_limit_handler(request: Request, exc: RateLimitExceeded):
 async def _http_exception_handler(request: Request, exc: HTTPException):
     """/admin altındaki 401/403'leri güvenlik günlüğüne yazar (access), sonra
     FastAPI'nin varsayılan handler'ına devreder — yanıt gövdesi değişmez."""
-    if exc.status_code in (401, 403) and request.url.path.startswith("/admin"):
+    if exc.status_code in (401, 403) and app_path(request).startswith("/admin"):
         db = _audit_db()
         try:
             record_security_event(db, request, EventCategory.ACCESS, EventType.ADMIN_ACCESS_DENIED,
@@ -288,28 +295,26 @@ async def usage_tracking_middleware(request: Request, call_next):
     """
     start = time.time()
     response = await call_next(request)
-    if request.url.path.startswith("/api/v1/"):
+    path = app_path(request)
+    if path.startswith("/api/v1/"):
         response_ms = (time.time() - start) * 1000
-        session_token = request.headers.get("x-session-token")
         user_key = request.headers.get("x-user-key")
         asyncio.create_task(
-            _log_api_usage(session_token, user_key, str(request.url.path),
-                           request.method, response.status_code, response_ms)
+            _log_api_usage(user_key, path, request.method, response.status_code, response_ms)
         )
     return response
 
 
-async def _log_api_usage(session_token, user_key, path, method, status_code, response_ms):
-    """Kullanım kaydını yazar; kimlik session token VEYA kullanıcı API anahtarından çözülür."""
+async def _log_api_usage(user_key, path, method, status_code, response_ms):
+    """Kullanım kaydını yazar; yalnız kişisel API anahtarı kullanıcıya yazılır.
+
+    Sitede gezinme anonim sayılır: günlük kota API kullanımı içindir (24 Ara 2026 kararı)."""
     from src.adapters.repositories.user_repository import UserRepository
     db = SessionLocal()
     try:
         repo = UserRepository(db)
         user_id = None
-        if session_token:
-            session = repo.get_session(session_token)
-            user_id = session.user_id if session else None
-        if user_id is None and user_key:
+        if user_key:
             user = repo.get_by_api_key(user_key)
             user_id = user.id if user else None
         repo.log_usage(user_id, path, method, status_code, response_ms)

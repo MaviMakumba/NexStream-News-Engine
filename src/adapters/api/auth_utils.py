@@ -204,13 +204,15 @@ def require_moderator(
 def check_tier_limit(
     user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
+    x_user_key: Optional[str] = Header(None),
 ) -> Optional[User]:
     """Kullanıcının günlük /api/v1 kotasını kontrol eder; aşımda 429.
 
-    Anonim istekler kota dışıdır (None döner); Enterprise ve owner sınırsızdır.
+    Kota yalnız kişisel API anahtarıyla (X-User-Key) yapılan isteklere uygulanır;
+    sitede oturumla gezinme ve anonim istekler kota dışıdır. Enterprise ve owner sınırsız.
     """
-    if user is None:
-        return None
+    if user is None or not x_user_key:
+        return user
     tier = user_effective_tier(user)
     limit = TIER_DAILY_LIMITS.get(tier)
     if limit is None:

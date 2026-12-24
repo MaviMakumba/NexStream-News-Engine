@@ -342,6 +342,11 @@ class UserRepository(UserRepositoryPort):
             for r in rows
         ]
 
+    def delete_usage_before(self, cutoff: datetime) -> int:
+        removed = self.db.query(UsageLogORM).filter(UsageLogORM.created_at < cutoff).delete(synchronize_session=False)
+        self.db.commit()
+        return removed
+
     def get_daily_usage_count(self, user_id: int) -> int:
         """Bugünkü (UTC) istek sayısı — tier kota kontrolünde kullanılır."""
         today = datetime.now(timezone.utc).date()

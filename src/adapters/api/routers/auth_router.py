@@ -15,6 +15,7 @@ Parola: bcrypt (passlib'siz, doğrudan) — bcrypt girdiyi 72 byte ile sınırla
 import bcrypt
 import logging
 import secrets
+from typing import Optional
 from datetime import datetime, timezone, timedelta
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Header, Request, Response, status
@@ -26,7 +27,7 @@ from src.infrastructure.config.database import get_db
 from src.infrastructure.config.settings import settings
 from src.adapters.api.auth_utils import (
     has_admin_role, has_moderator_role, has_owner_role, effective_role, user_effective_tier,
-    get_current_user, SESSION_COOKIE_NAME,
+    get_current_user, get_optional_user, SESSION_COOKIE_NAME,
     hash_password as _hash_password, verify_password as _verify_password,
 )
 from src.adapters.api.limiter import limiter
@@ -365,11 +366,18 @@ def resend_verification(
 
 @router.post("/verify-email")
 @limiter.limit("20/minute")
-def verify_email(request: Request, req: VerifyEmailRequest, db: Session = Depends(get_db)):
+def verify_email(
+    request: Request,
+    req: VerifyEmailRequest,
+    current: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
     """Token'ı doğrulayıp kullanıcıyı `email_verified=true` işaretler.
 
     Auth gerektirmez — mail linkine başka bir cihazda/tarayıcıda tıklansa da
-    çalışır (reset-password ile aynı desen).
+    çalışır (reset-password ile aynı desen). İstisna: OWNER_EMAILS/ADMIN_EMAILS
+    adresleri aynı hesabın açık oturumunu ister; yoksa bu adresle başkasının açtığı
+    hesabı, adresin sahibi linke tıklayarak farkında olmadan yetkilendirirdi.
     """
     repo = UserRepository(db)
     verification_token = repo.get_verification_token(req.token)
@@ -386,6 +394,11 @@ def verify_email(request: Request, req: VerifyEmailRequest, db: Session = Depend
         expires = expires.replace(tzinfo=timezone.utc)
     if expires < datetime.now(timezone.utc):
         _reject()
+
+    target = repo.get_by_id(verification_token.user_id)
+    privileged = settings.owner_email_set | settings.admin_email_set
+    if target and target.email in privileged and (current is None or current.id != target.id):
+        raise HTTPException(status_code=403, detail="Log in to this account before verifying its email")
 
     # Token ÖNCE atomik tüketilir (bkz. reset_password'daki aynı TOCTOU gerekçesi).
     if not repo.mark_verification_token_used(req.token):

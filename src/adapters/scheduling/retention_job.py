@@ -17,6 +17,7 @@ from src.infrastructure.config.database import SessionLocal
 from src.infrastructure.config.settings import settings
 from src.adapters.repositories.news_repository import NewsRepository
 from src.adapters.repositories.security_event_repository import SecurityEventRepository
+from src.adapters.repositories.user_repository import UserRepository
 from src.dependencies import get_search_repository
 
 logger = logging.getLogger(__name__)
@@ -46,6 +47,11 @@ async def run_retention_job() -> None:
 
 
 async def _run_retention() -> None:
+    """Senkron DB/HTTP işi thread'de koşar; API olay döngüsü dakikalarca donmasın."""
+    await asyncio.to_thread(_retention_pass)
+
+
+def _retention_pass() -> None:
     now = datetime.now(timezone.utc)
     search_repository = get_search_repository()
 
@@ -68,6 +74,11 @@ async def _run_retention() -> None:
             sec_cutoff = now - timedelta(days=settings.security_events_retention_days)
             purged = SecurityEventRepository(db).delete_older_than(sec_cutoff)
             logger.info("Retention: %d eski security_events satırı silindi (cutoff=%s)", purged, sec_cutoff.isoformat())
+
+        if settings.usage_logs_retention_days > 0:
+            usage_cutoff = now - timedelta(days=settings.usage_logs_retention_days)
+            purged = UserRepository(db).delete_usage_before(usage_cutoff)
+            logger.info("Retention: %d eski usage_logs satırı silindi (cutoff=%s)", purged, usage_cutoff.isoformat())
 
         # Self-healing: son 7 günün haberlerini tekrar indexler (ucuz, idempotent upsert).
         heal_cutoff = now - timedelta(days=_SELF_HEAL_WINDOW_DAYS)

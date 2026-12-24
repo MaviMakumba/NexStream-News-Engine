@@ -20,7 +20,7 @@ import secrets
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from src.adapters.api.auth_utils import get_current_user, has_owner_role, user_effective_tier, verify_password, SESSION_COOKIE_NAME
@@ -34,6 +34,7 @@ from src.adapters.repositories.push_subscription_repository import PushSubscript
 from src.adapters.repositories.user_repository import UserRepository
 from src.domain.models.push_subscription import PushSubscription
 from src.domain.models.user import User, TIER_DAILY_LIMITS, UserTier, tier_at_least
+from src.domain.policies.push_endpoint_policy import is_allowed_push_endpoint
 from src.domain.schemas.news_schema import NewsResponse
 from src.infrastructure.config.database import get_db
 from src.infrastructure.config.settings import settings
@@ -195,8 +196,15 @@ class PushKeys(BaseModel):
 
 
 class PushSubscriptionRequest(BaseModel):
-    endpoint: str
+    endpoint: str = Field(..., max_length=2048)
     keys: PushKeys
+
+    @field_validator("endpoint")
+    @classmethod
+    def _known_push_service(cls, value: str) -> str:
+        if not is_allowed_push_endpoint(value):
+            raise ValueError("unsupported push service")
+        return value
 
 
 class PushUnsubscribeRequest(BaseModel):

@@ -270,6 +270,7 @@ class Settings(BaseSettings):
     # Güvenlik günlüğü (security_events) saklama süresi — IP/e-posta/UA içerir,
     # KVKK gereği sonsuz tutulmaz (13 Eyl 2026). 0 = temizleme kapalı.
     security_events_retention_days: int = 90
+    usage_logs_retention_days: int = 90  # 0 = kapalı
 
     # ── TLS sertifika izleme (16 Ara 2026) ──────────────────────────────────
     # nginx'in SUNDUĞU sertifikanın kalan gününü ölçer (bkz. tls_expiry_job.py).

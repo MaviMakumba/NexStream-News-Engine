@@ -10,7 +10,7 @@ from src.domain.models.push_subscription import PushSubscription
 
 def _sub():
     return PushSubscription(
-        email="me@test.com", endpoint="https://push.example.com/abc",
+        email="me@test.com", endpoint="https://fcm.googleapis.com/abc",
         p256dh="p256dh-key", auth="auth-secret",
     )
 
@@ -24,7 +24,7 @@ def test_send_success_returns_true():
     assert result is True
     mock_webpush.assert_called_once()
     call_kwargs = mock_webpush.call_args.kwargs
-    assert call_kwargs["subscription_info"]["endpoint"] == "https://push.example.com/abc"
+    assert call_kwargs["subscription_info"]["endpoint"] == "https://fcm.googleapis.com/abc"
     assert call_kwargs["subscription_info"]["keys"] == {"p256dh": "p256dh-key", "auth": "auth-secret"}
 
 

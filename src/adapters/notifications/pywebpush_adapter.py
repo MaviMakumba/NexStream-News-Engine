@@ -11,6 +11,7 @@ import logging
 from pywebpush import webpush, WebPushException
 
 from src.domain.models.push_subscription import PushSubscription
+from src.domain.policies.push_endpoint_policy import is_allowed_push_endpoint
 from src.domain.ports.web_push_port import WebPushPort
 from src.infrastructure.config.settings import settings
 
@@ -26,6 +27,8 @@ _PUSH_TIMEOUT_SECONDS = 10
 
 class PyWebPushAdapter(WebPushPort):
     def send(self, subscription: PushSubscription, title: str, body: str, url: str) -> bool:
+        if not is_allowed_push_endpoint(subscription.endpoint):
+            return False  # kuraldan önce kaydedilmiş adres: gönderme, sildir
         try:
             webpush(
                 subscription_info={
