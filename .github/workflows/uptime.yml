@@ -1,0 +1,45 @@
+name: Uptime
+
+# Grafana sunucunun İÇİNDE: sunucu ölünce alarm da ölür (24 Ara 2026, site kredi
+# bitince kapandı, kimse uyarılmadı). Bu iş dışarıdan bakar; kırmızıya dönünce
+# GitHub repo sahibine mail atar.
+# NOT: GitHub, public repoda 60 gün commit olmazsa zamanlanmış işleri durdurur.
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    if: vars.DEPLOY_HOST != ''
+    timeout-minutes: 5
+    steps:
+      # Cloudflare runner'a 403 challenge verebilir — bu "edge ayakta" demektir,
+      # origin'i kanıtlamaz (onu sonraki adım yapar). 5xx/000 ise gerçek arıza.
+      - name: Public site
+        run: |
+          for i in 1 2 3; do
+            CODE=$(curl -s -o /dev/null -m 20 -w '%{http_code}' https://nexstreamnews.com/api/health || true)
+            echo "deneme $i: HTTP $CODE"
+            case "$CODE" in 200|403) exit 0 ;; esac
+            sleep 20
+          done
+          echo "::error::Site disaridan erisilemiyor (HTTP $CODE)"
+          exit 1
+
+      - name: Server health, certificate, disk, backup
+        if: always()
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          TARGET: ${{ vars.DEPLOY_USER || 'ubuntu' }}@${{ vars.DEPLOY_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy)
+          ssh -i ~/.ssh/deploy -o BatchMode=yes -o ConnectTimeout=20 "$TARGET" \
+            'cd ~/NexStream-News-Engine && bash infra/scripts/check_server.sh'

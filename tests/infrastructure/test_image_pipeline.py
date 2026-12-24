@@ -1,4 +1,4 @@
-"""CI'da build → GHCR → EC2'de pull hattının parçaları birbiriyle senkron kalmalı.
+"""CI'da build → GHCR → sunucuda pull hattının parçaları birbiriyle senkron kalmalı.
 
 7 Eki 2026: EC2'de `docker compose up --build` t3.small'ı kilitliyordu; imajlar artık
 CI'da build ediliyor. Bu testler, compose'daki imaj adları / workflow matrisi / deploy
@@ -82,9 +82,41 @@ def test_builds_are_deterministic_so_unchanged_services_are_not_recreated():
     assert "rewrite-timestamp=true" in build["outputs"]
 
 
+def test_pr_check_builds_on_the_same_architecture_as_production():
+    """Farklı runner = PR'da yeşil, main'de (ARM) kırık build."""
+    check = yaml.safe_load((ROOT / ".github/workflows/images-check.yml").read_text(encoding="utf-8"))
+    assert check["jobs"]["build"]["runs-on"] == _workflow()["jobs"]["build-images"]["runs-on"]
+
+
+def test_jobs_that_need_a_server_are_skipped_when_none_is_configured():
+    uptime = yaml.safe_load((ROOT / ".github/workflows/uptime.yml").read_text(encoding="utf-8"))
+    assert "vars.DEPLOY_HOST != ''" in _workflow()["jobs"]["deploy"]["if"]
+    assert "vars.DEPLOY_HOST != ''" in uptime["jobs"]["check"]["if"]
+
+
+def test_ssh_host_key_is_pinned():
+    for name in ("tests.yml", "uptime.yml"):
+        text = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
+        assert "DEPLOY_KNOWN_HOSTS" in text, name
+        assert "StrictHostKeyChecking=no" not in text, name
+
+
+def test_server_check_covers_every_long_running_app_container():
+    """Yeni servis eklenip denetime unutulursa çöküşü sessiz kalır (13 Eyl scheduler)."""
+    script = (ROOT / "infra/scripts/check_server.sh").read_text(encoding="utf-8")
+    checked = set(re.search(r"for name in ([^;]+);", script).group(1).split())
+    monitoring = {"prometheus", "grafana", "loki", "promtail"}
+    containers = {svc["container_name"].removeprefix("nexstream_") for svc in _compose().values()}
+    assert checked == containers - monitoring
+
+
+SHELL_SCRIPTS = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "infra").rglob("*.sh"))
+
+
 @pytest.mark.skipif(shutil.which("bash") is None, reason="bash yok")
-def test_deploy_script_has_valid_shell_syntax():
-    result = subprocess.run(["bash", "-n", str(ROOT / "infra/scripts/deploy_images.sh")], capture_output=True)
+@pytest.mark.parametrize("script", SHELL_SCRIPTS)
+def test_shell_scripts_have_valid_syntax(script):
+    result = subprocess.run(["bash", "-n", str(ROOT / script)], capture_output=True)
     if result.returncode == 127:  # Windows'ta `bash` = çalışmayan WSL kabuğu; CI (Linux) gerçek denetimi yapar
         pytest.skip("bash çalıştırılamadı")
     assert result.returncode == 0, result.stderr

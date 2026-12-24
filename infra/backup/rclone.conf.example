@@ -17,3 +17,13 @@
 # access_key_id = ...
 # secret_access_key = ...
 # endpoint = s3.us-west-002.backblazeb2.com
+#
+# Cloudflare R2 (önerilen, 10 GB ücretsiz) — .env: RCLONE_REMOTE=r2:nexstream-backups
+# Token'a YALNIZ bu bucket için "Object Read & Write" ver; no_check_bucket bu yüzden gerekli.
+# [r2]
+# type = s3
+# provider = Cloudflare
+# access_key_id = ...
+# secret_access_key = ...
+# endpoint = https://<ACCOUNT_ID>.r2.cloudflarestorage.com
+# no_check_bucket = true

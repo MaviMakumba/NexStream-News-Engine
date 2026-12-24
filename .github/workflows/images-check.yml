@@ -22,7 +22,7 @@ permissions:
 jobs:
   build:
     name: Build ${{ matrix.name }} (no push)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.IMAGE_RUNNER || 'ubuntu-latest' }}   # tests.yml ile AYNI mimari
     strategy:
       fail-fast: false
       matrix:
@@ -56,8 +56,8 @@ jobs:
           outputs: type=cacheonly
           provenance: false
           sbom: false
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+          cache-from: type=gha,scope=${{ matrix.name }}-${{ runner.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}-${{ runner.arch }}
 
   # Tüm tasarım "aynı içerik = aynı digest" varsayımına dayanıyor (aksi halde her
   # deploy tüm servisleri recreate eder). İki build'i karşılaştırır; ikincisi
