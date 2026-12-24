@@ -94,6 +94,14 @@ def test_jobs_that_need_a_server_are_skipped_when_none_is_configured():
     assert "vars.DEPLOY_HOST != ''" in uptime["jobs"]["check"]["if"]
 
 
+def test_monitoring_never_uses_the_deploy_key():
+    """Izleme anahtari sunucuda yalniz check_server.sh calistirabilir; deploy anahtari tam yetkili."""
+    text = (ROOT / ".github/workflows/uptime.yml").read_text(encoding="utf-8")
+    assert "DEPLOY_SSH_KEY" not in text
+    assert yaml.safe_load(text)["jobs"]["check"]["environment"] == "monitoring"
+    assert _workflow()["jobs"]["deploy"]["environment"] == "production"
+
+
 def test_ssh_host_key_is_pinned():
     for name in ("tests.yml", "uptime.yml"):
         text = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")

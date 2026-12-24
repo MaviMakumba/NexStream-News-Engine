@@ -15,7 +15,10 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    if: vars.DEPLOY_HOST != ''
+    if: vars.DEPLOY_HOST != '' && github.ref == 'refs/heads/main'
+    # Yalnız main'in okuyabildiği ayrı anahtar: sunucuda authorized_keys'teki
+    # `restrict,command=` yüzünden check_server.sh dışında HİÇBİR ŞEY çalıştıramaz.
+    environment: monitoring
     timeout-minutes: 5
     steps:
       # Cloudflare runner'a 403 challenge verebilir — bu "edge ayakta" demektir,
@@ -34,12 +37,11 @@ jobs:
       - name: Server health, certificate, disk, backup
         if: always()
         env:
-          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_KEY: ${{ secrets.MONITOR_SSH_KEY }}
           KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
           TARGET: ${{ vars.DEPLOY_USER || 'ubuntu' }}@${{ vars.DEPLOY_HOST }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy)
-          ssh -i ~/.ssh/deploy -o BatchMode=yes -o ConnectTimeout=20 "$TARGET" \
-            'cd ~/NexStream-News-Engine && bash infra/scripts/check_server.sh'
+          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/monitor)
+          ssh -i ~/.ssh/monitor -o BatchMode=yes -o ConnectTimeout=20 "$TARGET" check

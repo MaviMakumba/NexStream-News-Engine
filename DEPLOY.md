@@ -38,7 +38,7 @@ yok).
 > 1. Ubuntu 24.04 sunucu + sabit IP aç; 80/443'ü yalnız Cloudflare aralıklarına, 22'yi anahtarla aç.
 > 2. Sunucuda repo'yu klonla, `bash infra/scripts/bootstrap_server.sh` çalıştır, eksik dediği `.env` anahtarlarını doldur, tekrar çalıştır.
 > 3. Cloudflare'de A kayıtlarını yeni IP'ye çevir, SSL modunu geçici **Full** yap; §11 ile sertifika al (`--cert-name nexstreamnews.com`), sonra **Full (strict)**.
-> 4. GitHub: `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` değişkenleri + `DEPLOY_SSH_KEY` secret'ı.
+> 4. GitHub: `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` değişkenleri + `production` ortamında `DEPLOY_SSH_KEY`, `monitoring` ortamında `MONITOR_SSH_KEY` (sunucuda `restrict,command="...check_server.sh"` ile sınırlı ayrı anahtar).
 > 5. **Owner:** `ADMIN_EMAILS`/`OWNER_EMAILS` boş kalsın. Siteden kaydol, maili doğrula, sonra DB'de
 >    `update users set role='owner' where email='...' and email_verified;`
 >
