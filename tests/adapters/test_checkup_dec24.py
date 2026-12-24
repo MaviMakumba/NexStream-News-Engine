@@ -173,7 +173,7 @@ def test_push_goes_only_to_known_push_services(url, allowed):
 
 
 @pytest.mark.parametrize("session_user,status", [(None, 403), (2, 403), (1, 200)])
-def test_privileged_address_is_verified_only_from_its_own_session(session_user, status):
+def test_privileged_address_is_verified_only_from_its_own_session(app_client, session_user, status):
     from fastapi.testclient import TestClient
     from src.adapters.api.routers import auth_router
     from src.main import app
@@ -212,12 +212,12 @@ def test_quota_applies_only_to_api_key_requests():
     ("/api", "/api/admin/users", "/admin/users"),
     ("", "/api/v1/news", "/api/v1/news"),
 ])
-def test_app_path_ignores_the_proxy_prefix(root, url, expected):
+def test_app_path_ignores_the_proxy_prefix(app_client, root, url, expected):
     from src.main import app_path
     assert app_path(SimpleNamespace(url=SimpleNamespace(path=url), scope={"root_path": root})) == expected
 
 
-def test_usage_is_logged_behind_the_proxy_prefix():
+def test_usage_is_logged_behind_the_proxy_prefix(app_client):
     """Prod `--root-path /api` ile çalışır; testler öneksiz koştuğu için hata görünmüyordu."""
     from fastapi.testclient import TestClient
     from src import main
