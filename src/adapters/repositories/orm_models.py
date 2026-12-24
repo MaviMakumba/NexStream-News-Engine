@@ -4,7 +4,7 @@ Domain dataclass'larıyla birebir eşleşir; dönüşümler repository'lerdedir.
 Dev'de create_all tabloları otomatik kurar, prod'da migrations/ esastır.
 """
 
-from sqlalchemy import Column, Integer, String, Text, DateTime, Float, Boolean, Index, text
+from sqlalchemy import Column, Date, Integer, String, Text, DateTime, Float, Boolean, Index, text
 from sqlalchemy.dialects.postgresql import JSON
 from sqlalchemy.sql import func
 from src.infrastructure.config.database import Base
@@ -194,6 +194,14 @@ class ContactMessageORM(Base):
     language = Column(String(8), nullable=False)
     is_read = Column(Boolean, nullable=False, server_default=text("false"))
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class JobRunORM(Base):
+    """Günlük işlerin son koştuğu gün — bkz. job_run_repository.claim_daily_run."""
+    __tablename__ = "job_runs"
+
+    name = Column(String(64), primary_key=True)
+    last_run_on = Column(Date, nullable=False)
 
 
 class SecurityEventORM(Base):

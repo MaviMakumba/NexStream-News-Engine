@@ -62,7 +62,7 @@ Hexagonal: Adapter → Application → Domain, tersi yasak. `src/{domain,applica
 - Dil/duruma göre metin: `if/else` değil sözlük (`lib/i18n.ts::UI[lang]`, backend `_STRINGS`). Sayfaya gömülü metin yazma.
 - Backend hatasını ham gösterme: `lib/errors.ts::errorText(err, lang, yedek)`.
 - Dış servis hatası servisi çökertmez: logla, yedek değer dön. Pahalı dış çağrıda başarısızlığı da kısa süre önbellekle.
-- Prod'da 2 uvicorn worker var: `lifespan`'de başlatılan yan etkili iş `pg_try_advisory_lock` ister.
+- Prod'da 2 uvicorn worker var: `lifespan`'de başlatılan yan etkili iş `pg_try_advisory_lock`, günde bir koşan iş `claim_daily_run` ister.
 - Testte ağ yok (`tests/conftest.py`). Kritik modülden sonra: `python scripts/mutation_check.py <kaynak> <testler>`.
 
 **Arayüz**

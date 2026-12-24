@@ -25,6 +25,9 @@ Yeniler üstte, madde başına bir iki satır. Ayrıntılı eski günlük: [arsi
 - Eski haberde "N kaynak" rozeti ile panel aynı sayıyı gösterir; "İran" araması iki kelimeye bölünmez.
 - Mail bağlantısı token'ları DB'de hash'li; CSV'de formül çalışmaz; IPv6 ziyaretçi ağ başına sayılır; giriş sonrası dış siteye yönlendirme ve bildirim adresi süzgeci sıkılaştırıldı.
 - Kolona sığmayan girdi 500 yerine 400; admin kullanıcı listesi 100 kişiden sonrasını da yükler.
+- Bülten günde tam bir kez gider; gönderim saatinde sunucu yeniden başlıyorsa 6 saat içinde telafi edilir.
+- Kafka, Chroma ya da embedder kapalıyken API yine açılır, onlar gelince kendiliğinden bağlanır.
+- Bağımlılıklar güncellendi; sürümü açık bırakılan paketler sabitlendi.
 
 **Kod**
 - `hybrid_search` ve `answer_question` küçük adımlara bölündü (karmaşıklık 41 → 15 altı); eski ve yeni sürüm 14.500 sonuçta birebir aynı.
