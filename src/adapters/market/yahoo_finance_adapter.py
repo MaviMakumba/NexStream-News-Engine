@@ -70,7 +70,9 @@ class YahooFinanceMarketAdapter(MarketDataPort):
         """(price, previous_close) döner. Başarısızlıkta exception fırlatır
         (get_snapshot yutup MarketDataError'a çevirir)."""
         url = f"{self.base_url}/{symbol}"
-        r = requests.get(url, headers=_HEADERS, timeout=4, params={"interval": "1d", "range": "5d"})
+        # range=1d şart: chartPreviousClose ARALIĞIN öncesindeki kapanıştır, 5d ile
+        # "günlük" yüzde aslında 5 günlük değişimi gösteriyordu.
+        r = requests.get(url, headers=_HEADERS, timeout=4, params={"interval": "1d", "range": "1d"})
         r.raise_for_status()
         meta = r.json()["chart"]["result"][0]["meta"]
         price = float(meta["regularMarketPrice"])

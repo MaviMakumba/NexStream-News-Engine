@@ -50,6 +50,10 @@ term_occurs_in = _term_occurs_in
 FALSE_FRIEND_ROOTS = tuple(_FALSE_FRIEND_WORDS)
 
 
+def _en_lower(text: str) -> str:
+    return text.replace("İ", "i").lower()
+
+
 def _tr_lower(text: str) -> str:
     """Türkçe uyumlu küçük harfe çevirme. Python'un varsayılan `.lower()`'ı
     "İ" (U+0130) karakterini tek bir "i" değil "i" + birleşen nokta işaretine
@@ -79,9 +83,12 @@ def matched_keyword(article: Article, keywords: List[str]) -> Optional[str]:
     istisna listesiyle eler."""
     if not keywords:
         return None
-    text = _tr_lower(f"{article.title} {article.summary or ''} {article.content[:500]}")
+    raw = f"{article.title} {article.summary or ''} {article.content[:500]}"
+    # Haberler iki dilli: "Israel"in I'sı Türkçe kuralla "ı" olur ve "israel" ile hiç
+    # eşleşmezdi. Her kural kendi içinde tutarlı uygulanır (metin ve kelime birlikte).
+    texts = [(lower, lower(raw)) for lower in (_tr_lower, _en_lower)]
     for kw in keywords:
-        if _term_occurs_in(_tr_lower(kw), text):
+        if any(_term_occurs_in(lower(kw), text) for lower, text in texts):
             return kw
     return None
 

@@ -157,12 +157,15 @@ def subscribe(
         language=req.language,
         frequency=req.frequency,
     )
+    previous = repo.get_by_email(sub.email)
     saved = repo.save_subscriber(sub)
-    try:
-        get_email_adapter().send_welcome(req.email, req.language)
-    except Exception as e:
-        logger.warning("Welcome email gönderilemedi: %s", e)
-    logger.info("Yeni abone: %s", req.email)
+    # Hoş geldin maili yalnız yeni/geri dönen aboneye; tercih güncellemesinde değil.
+    if sub.frequency != "never" and not (previous and previous.is_active and previous.frequency != "never"):
+        try:
+            get_email_adapter().send_welcome(req.email, req.language)
+        except Exception as e:
+            logger.warning("Welcome email gönderilemedi: %s", e)
+        logger.info("Yeni abone: %s", req.email)
     return {"email": saved.email, "frequency": saved.frequency, "active": saved.is_active}
 
 

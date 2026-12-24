@@ -2,44 +2,46 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import posthog from "posthog-js";
+import type { PostHog } from "posthog-js";
+import { stripUrlSecrets } from "@/lib/analytics-privacy";
 
-// Gerçek kullanıcı sinyali (v2.4, tek-operatörlük — roadmap madde 9).
-// NEXT_PUBLIC_POSTHOG_KEY boşsa (varsayılan) tamamen no-op — diğer opsiyonel
-// entegrasyonlarla (backend'deki Sentry gibi) aynı desen: kod devre dışı
-// kalır, hesap açılana kadar hiçbir şey göndermez. PostHog Cloud'un ücretsiz
-// katmanı (aylık 1M event) kullanılıyor — VPS'e yeni bir servis EKLEMİYOR.
-//
-// App Router sayfa geçişleri tam sayfa yenilemesi yapmadığı için pageview'ları
-// elle (pathname değişince) gönderiyoruz — `usePathname` kullanılıyor
-// (`useSearchParams` DEĞİL, o Suspense gerektirir — search sayfasının mount'ta
-// `window.location.search` okuyup Suspense'ten kaçındığı tercihle aynı ruh).
+// Kullanım ölçümü. NEXT_PUBLIC_POSTHOG_KEY boşsa hiçbir şey yüklenmez.
+// - Kütüphane (~350 KB) ayrı parçada, sayfa açıldıktan sonra iner.
+// - `persistence: "memory"`: tarayıcıya çerez/yerel kayıt yazılmaz, ziyaretçi oturumlar arası izlenmez.
+// - App Router tam yenileme yapmadığı için sayfa görüntülemeleri elle gönderilir.
 const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? "";
 const POSTHOG_HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com";
 
-export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  const initialized = useRef(false);
+let client: Promise<PostHog | null> | null = null;
 
-  useEffect(() => {
-    if (!POSTHOG_KEY || initialized.current) return;
-    try {
+function loadClient(): Promise<PostHog | null> {
+  client ??= import("posthog-js")
+    .then(({ default: posthog }) => {
       posthog.init(POSTHOG_KEY, {
         api_host: POSTHOG_HOST,
-        person_profiles: "identified_only", // anonim kullanıcı için profil oluşturma (maliyet)
-        capture_pageview: false,            // pageview'ı aşağıda elle gönderiyoruz
+        persistence: "memory",
+        person_profiles: "identified_only",
+        capture_pageview: false,
         autocapture: true,
+        mask_all_text: true, // tıklanan öğenin metni (API anahtarı, e-posta) gitmesin
+        disable_session_recording: true,
+        before_send: (event) => (event ? stripUrlSecrets(event) : event),
       });
-      initialized.current = true;
-    } catch {
-      // Analytics kurulumu ASLA sayfanın çalışmasını engellememeli.
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+      return posthog;
+    })
+    .catch(() => null); // ölçüm asla sayfayı bozmamalı
+  return client;
+}
+
+export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const lastPath = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!POSTHOG_KEY || !initialized.current) return;
-    posthog.capture("$pageview", { $current_url: window.location.href });
+    if (!POSTHOG_KEY || lastPath.current === pathname) return;
+    lastPath.current = pathname;
+    const url = window.location.href;
+    void loadClient().then((posthog) => posthog?.capture("$pageview", { $current_url: url }));
   }, [pathname]);
 
   return <>{children}</>;

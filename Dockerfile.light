@@ -4,7 +4,7 @@ ENV PYTHONUNBUFFERED=1
 COPY requirements-light.txt .
 # BuildKit cache mount + retry — gerekçe ana Dockerfile'da açıklandı.
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --retries 10 --timeout 120 -r requirements-light.txt
+    pip install --retries 10 --timeout 120 --upgrade "setuptools>=82" "wheel>=0.46.2" -r requirements-light.txt
 # Non-root kullanıcı + --chown'lu kopyalama — sıralamanın gerekçesi (katmanın
 # gereksiz yere ikizlenmesi) ana Dockerfile'da açıklandı.
 RUN useradd --create-home --shell /bin/bash appuser

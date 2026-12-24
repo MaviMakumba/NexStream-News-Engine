@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@/lib/errors";
 import { useState } from "react";
 import Link from "next/link";
 import { apiForgotPassword } from "@/lib/api";
@@ -21,7 +22,7 @@ export default function ForgotPasswordPage() {
       await apiForgotPassword(email, lang);
       setSent(true);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t.forgotPasswordFailed);
+      setError(errorText(err, lang, t.forgotPasswordFailed));
     } finally {
       setLoading(false);
     }
@@ -61,8 +62,8 @@ export default function ForgotPasswordPage() {
           ) : (
             <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
               <div>
-                <label className="label">{t.emailLabel}</label>
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                <label className="label" htmlFor="forgot-password-1">{t.emailLabel}</label>
+                <input id="forgot-password-1" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
                        className="input" placeholder="siz@ornek.com" required autoComplete="email" />
               </div>
               {error && (

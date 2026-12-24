@@ -36,14 +36,14 @@ def test_record_fills_ip_user_agent_request_id_and_path_from_request():
     with patch("src.adapters.api.security_audit.SecurityEventRepository") as MockRepo:
         c = TestClient(_app(db))
         r = c.post("/thing", headers={
-            "X-Real-IP": "78.186.147.254", "X-Request-ID": "abc123", "User-Agent": "TestUA/1.0",
+            "X-Real-IP": "203.0.113.10", "X-Request-ID": "abc123", "User-Agent": "TestUA/1.0",
         })
     assert r.status_code == 200
     event = MockRepo.return_value.record.call_args[0][0]
     assert event.category == "auth"
     assert event.event_type == "login_failure"
     assert event.email == "ali@example.com"      # normalize edilir
-    assert event.ip == "78.186.147.254"
+    assert event.ip == "203.0.113.10"
     assert event.user_agent == "TestUA/1.0"
     assert event.request_id == "abc123"
     assert event.path == "/thing"

@@ -125,3 +125,8 @@ tls_probe_failures_total = Counter(
     "nexstream_tls_probe_failures_total",
     "TLS certificate probes that could not connect to nginx",
 )
+
+analysis_pending = Gauge(
+    "nexstream_analysis_pending",
+    "Articles saved but not analyzed yet (Groq quota backlog)",
+)

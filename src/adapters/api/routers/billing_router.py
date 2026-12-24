@@ -176,11 +176,16 @@ async def stripe_webhook(request: Request, stripe_signature: str = Header(None))
     logger.info("Stripe webhook: %s", event_type)
 
     if event_type in ("customer.subscription.created", "customer.subscription.updated"):
-        _handle_subscription_activated(event["data"]["object"], request)
+        _handle_subscription_activated(_as_dict(event["data"]["object"]), request)
     elif event_type == "customer.subscription.deleted":
-        _handle_subscription_cancelled(event["data"]["object"], request)
+        _handle_subscription_cancelled(_as_dict(event["data"]["object"]), request)
 
     return {"received": True}
+
+
+def _as_dict(obj) -> dict:
+    """stripe>=15'te StripeObject artık dict değil, `.get` AttributeError fırlatır."""
+    return obj if isinstance(obj, dict) else obj.to_dict()
 
 
 def _audit(request: Request, category: str, event_type: str, **kw) -> None:

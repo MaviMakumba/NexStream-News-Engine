@@ -5,7 +5,7 @@ Dev'de create_all tabloları otomatik kurar, prod'da migrations/ esastır.
 """
 
 from sqlalchemy import Column, Integer, String, Text, DateTime, Float, Boolean, Index, text
-from sqlalchemy.dialects.postgresql import JSON, JSONB
+from sqlalchemy.dialects.postgresql import JSON
 from sqlalchemy.sql import func
 from src.infrastructure.config.database import Base
 

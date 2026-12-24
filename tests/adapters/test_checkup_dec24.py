@@ -238,3 +238,82 @@ def test_old_usage_rows_are_deleted():
     session.commit()
     assert UserRepository(session).delete_usage_before(now - timedelta(days=90)) == 1
     assert session.query(UsageLogORM).count() == 1
+
+
+def test_pending_count(db):
+    repo = NewsRepository(db)
+    repo.save_article(_article("https://x/1"))
+    repo.save_article(_article("https://x/2"))
+    assert repo.count_unanalyzed() == 2
+
+
+@pytest.mark.parametrize("keyword,title", [
+    ("Israel", "Israel and Iran talks"), ("instagram", "Instagram down"), ("İRAN", "İran'da deprem"), ("ışık", "IŞIK festivali"),
+])
+def test_keyword_matches_in_both_languages(keyword, title):
+    from src.domain.services.subscriber_matching import matched_keyword
+    assert matched_keyword(_article(title=title), [keyword]) == keyword
+
+
+def test_stripe_object_is_converted_to_dict():
+    import stripe
+    from src.adapters.api.routers.billing_router import _as_dict
+    obj = stripe.StripeObject.construct_from({"customer": "c", "metadata": {"user_id": "1"}}, "k")
+    assert _as_dict(obj).get("metadata", {}).get("user_id") == "1"
+
+
+@pytest.mark.parametrize("previous,frequency,sent", [
+    (None, "daily", True),
+    (SimpleNamespace(is_active=True, frequency="daily"), "daily", False),
+    (SimpleNamespace(is_active=False, frequency="daily"), "daily", True),
+    (None, "never", False),
+])
+def test_welcome_mail_only_for_new_subscribers(app_client, previous, frequency, sent):
+    from fastapi.testclient import TestClient
+    from src.adapters.api.routers import subscription_router as sr
+    from src.main import app
+    repo = MagicMock()
+    repo.get_by_email.return_value = previous
+    repo.save_subscriber.return_value = SimpleNamespace(email="a@x.com", frequency=frequency, is_active=True)
+    app.dependency_overrides[sr._get_repo] = lambda: repo
+    app.dependency_overrides[sr._get_user_repo] = lambda: MagicMock()
+    try:
+        with patch.object(sr, "api_key_matches", return_value=True), patch.object(sr, "get_email_adapter") as mail:
+            res = TestClient(app).post("/subscriptions/", json={"email": "a@x.com", "frequency": frequency})
+    finally:
+        app.dependency_overrides.clear()
+    assert res.status_code == 201
+    assert mail.return_value.send_welcome.called is sent
+
+
+# ── Mail yağmuru ve anonim kota sınırı ───────────────────────────────────────
+
+def test_reset_mails_stop_after_the_hourly_limit_with_the_same_answer(app_client):
+    from datetime import datetime, timezone
+    from src.domain.models.user import User
+    user = User(id=7, email="a@example.com", password_hash="x", is_active=True, created_at=datetime.now(timezone.utc))
+    with patch("src.adapters.api.routers.auth_router.UserRepository") as repo_cls, \
+         patch("src.adapters.api.routers.auth_router.get_email_adapter") as adapter:
+        repo_cls.return_value.get_by_email.return_value = user
+        answers = [app_client.post("/auth/forgot-password", json={"email": user.email}) for _ in range(6)]
+    assert {(r.status_code, r.text) for r in answers} == {(200, answers[0].text)}
+    assert adapter.return_value.send_password_reset.call_count == 4
+
+
+def test_mail_limit_follows_the_address_not_the_account():
+    from src.adapters.api.mail_quota import reserve_mail
+    assert [reserve_mail("verification", a) for a in ("a@x.com", "A@x.com ", "a@x.com", "a@x.com", "a@x.com")] == [True] * 4 + [False]
+    assert reserve_mail("verification", "b@x.com") and reserve_mail("reset", "a@x.com")
+
+
+def test_query_expansion_stops_at_its_budget_and_does_not_cache_the_refusal():
+    from src.adapters.analysis.caching_query_expander import CachingQueryExpander
+    from src.adapters.analysis.token_budget import RollingBudget
+    inner, cache = MagicMock(), MagicMock()
+    inner.expand.return_value = ["x"]
+    cache.get.return_value = None
+    expander = CachingQueryExpander(inner, cache, RollingBudget(1))
+    assert expander.expand("bir") == ["x"]
+    assert expander.expand("iki") == []
+    assert inner.expand.call_count == 1
+    assert cache.set.call_count == 1

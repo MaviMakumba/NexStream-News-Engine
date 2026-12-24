@@ -61,6 +61,8 @@ export async function measurePage(page: Page): Promise<Issue[]> {
     //    (24 + parmak payı), 32-40px "med" bilgi; Apple/Google önerisi 44/48px.
     const interactive = all.filter((el) => el.matches("a[href], button, input:not([type=hidden]), select, textarea, [role=button], [role=tab], summary, label[for]"));
     for (const el of interactive) {
+      // Etiketin kendi kutusu zaten ayrı ölçülür; yalnız onay kutusu/radyo etiketi başlı başına hedeftir.
+      if (el.tagName === "LABEL" && !/^(checkbox|radio)$/.test((el as HTMLLabelElement).control?.getAttribute("type") ?? "")) continue;
       const r = el.getBoundingClientRect();
       if (el.tagName === "A" && getComputedStyle(el).display === "inline" && el.closest("p, li, span")) continue; // satır-içi metin linkleri hariç
       const m = Math.min(r.width, r.height);

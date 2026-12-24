@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { errorText } from "@/lib/errors";
+import { useState, useEffect, useRef } from "react";
 import { useSettings } from "@/lib/settings-context";
 import { useAuth } from "@/lib/auth-context";
 import { searchNews } from "@/lib/api";
 import type { SearchResult } from "@/lib/types";
+import { relTime } from "@/lib/time";
 import { SentimentBadge } from "@/components/SentimentBadge";
 import { TOPIC_LABELS, UI } from "@/lib/i18n";
 
@@ -20,12 +22,7 @@ function saveHistory(q: string) {
   localStorage.setItem(HISTORY_KEY, JSON.stringify([q, ...prev].slice(0, MAX_HISTORY)));
 }
 
-function relTime(iso: string) {
-  const d = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (d < 3600)  return `${Math.round(d / 60)}dk`;
-  if (d < 86400) return `${Math.round(d / 3600)}sa`;
-  return `${Math.round(d / 86400)}g`;
-}
+const MAX_QUERY_CHARS = 200; // backend sınırı
 
 // Free/Pro/Enterprise sonuç tavanı — bkz. backend TIER_SEARCH_RESULT_CAP
 // (src/domain/models/user.py). Free 10'un üzerini isterse sunucu sessizce
@@ -38,6 +35,8 @@ export default function SearchPage() {
   const t = UI[lang];
   const et = user?.effective_tier ?? user?.tier;
   const isPro = et === "pro" || et === "enterprise";
+  const requestSeq = useRef(0);
+  const [searchedFor, setSearchedFor] = useState("");
   const [query,    setQuery]    = useState("");
   const [nResults, setNResults] = useState(10);
   const [results,  setResults]  = useState<SearchResult[]>([]);
@@ -55,18 +54,24 @@ export default function SearchPage() {
   }, []);
 
   async function handleSearch(q = query) {
-    const trimmed = q.trim();
+    const trimmed = q.trim().slice(0, MAX_QUERY_CHARS);
     if (!trimmed) return;
-    setLoading(true); setError(""); setSearched(true);
+    const seq = ++requestSeq.current;
+    setLoading(true); setError(""); setSearched(true); setSearchedFor(trimmed);
+    // Yenileme ve paylaşımda arama kaybolmasın.
+    window.history.replaceState(window.history.state, "", `?q=${encodeURIComponent(trimmed)}`);
     try {
       const r = await searchNews(trimmed, nResults);
+      if (seq !== requestSeq.current) return;
       setResults(r ?? []);
       saveHistory(trimmed);
       setHistory(getHistory());
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t.searchFailed);
+      if (seq !== requestSeq.current) return;
+      setResults([]);
+      setError(errorText(err, lang, t.searchFailed));
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   }
 
@@ -91,7 +96,7 @@ export default function SearchPage() {
             style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
         <input value={query} onChange={(e) => setQuery(e.target.value)}
                className="input" style={{ flex: "1 1 180px", fontSize: "0.9rem", minWidth: 0 }}
-               placeholder={t.searchPlaceholder} autoFocus />
+               placeholder={t.searchPlaceholder} maxLength={MAX_QUERY_CHARS} autoFocus />
         <select value={nResults} onChange={(e) => setNResults(Number(e.target.value))}
                 className="input" style={{ width: 72, fontSize: "0.84rem" }}>
           {[5, 10, 20, 30].map((n) => <option key={n}>{n}</option>)}
@@ -147,7 +152,7 @@ export default function SearchPage() {
       {searched && !loading && results.length === 0 && !error && (
         <div style={{ textAlign: "center", padding: "56px 0", color: "var(--text3)" }}>
           <div style={{ fontSize: "2.5rem", marginBottom: 12, opacity: 0.5 }}>⬡</div>
-          <p style={{ fontSize: "0.9rem" }}>"{query}" {t.noResults}</p>
+          <p style={{ fontSize: "0.9rem" }}>{t.noResultsFor.replace("{q}", () => searchedFor)}</p>
         </div>
       )}
 
@@ -168,9 +173,9 @@ export default function SearchPage() {
                     <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--accent)",
                                    textTransform: "uppercase", letterSpacing: "0.06em" }}>{r.source}</span>
                     <span style={{ color: "var(--border2)", fontSize: "0.65rem" }}>•</span>
-                    <span style={{ fontSize: "0.72rem", color: "var(--text3)" }}>{relTime(r.created_at)}</span>
+                    <span style={{ fontSize: "0.72rem", color: "var(--text3)" }}>{relTime(r.created_at, lang)}</span>
                     {topicLabel && (
-                      <span className="badge" style={{ background: "rgba(0,0,0,.25)", color: "var(--text3)",
+                      <span className="badge" style={{ background: "var(--chip)", color: "var(--text3)",
                                                        borderColor: "var(--border)" }}>{topicLabel}</span>
                     )}
                     <SentimentBadge label={r.sentiment_label} />

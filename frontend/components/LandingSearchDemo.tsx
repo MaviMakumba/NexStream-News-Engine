@@ -119,7 +119,7 @@ export function LandingSearchDemo() {
                   <span style={{ color: "var(--border2)", fontSize: "0.65rem" }}>•</span>
                   <span style={{ fontSize: "0.7rem", color: "var(--text3)" }}>{relTime(r.created_at, lang)}</span>
                   {topicLabel && (
-                    <span className="badge" style={{ background: "rgba(0,0,0,.25)", color: "var(--text3)",
+                    <span className="badge" style={{ background: "var(--chip)", color: "var(--text3)",
                                                      borderColor: "var(--border)" }}>{topicLabel}</span>
                   )}
                   <SentimentBadge label={r.sentiment_label} />

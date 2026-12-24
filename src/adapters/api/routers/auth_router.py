@@ -31,6 +31,7 @@ from src.adapters.api.auth_utils import (
     hash_password as _hash_password, verify_password as _verify_password,
 )
 from src.adapters.api.limiter import limiter
+from src.adapters.api.mail_quota import reserve_mail
 from src.adapters.api.security_audit import record_security_event
 from src.domain.models.security_event import EventCategory, EventType
 from src.adapters.notifications.email_adapter import get_email_adapter
@@ -164,13 +165,16 @@ def _user_payload(user: User) -> dict:
     }
 
 
-def _send_verification_email(repo: UserRepository, user: User, language: str) -> None:
+def _send_verification_email(repo: UserRepository, user: User, language: str) -> bool:
     """Yeni bir doğrulama token'ı üretip mail gönderir — register ve resend ortak kullanır.
 
     Best-effort: gönderim başarısız olsa da (ağ hatası, Resend down) çağıran
     akışı (register/resend) BOZMAZ — sadece loglanır. Kayıt/oturum açma email
     servisine bağımlı olmamalı (forgot-password'daki desenle tutarlı).
+    `False` yalnız adresin saatlik mail sınırı dolduğunda döner.
     """
+    if not reserve_mail("verification", user.email):
+        return False
     token = _make_token()
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=settings.email_verification_ttl_minutes)
     repo.create_verification_token(EmailVerificationToken(user_id=user.id, token=token, expires_at=expires_at))
@@ -181,6 +185,7 @@ def _send_verification_email(repo: UserRepository, user: User, language: str) ->
             logger.error("Doğrulama e-postası gönderilemedi: %s", user.email)
     except Exception as e:
         logger.error("Doğrulama e-postası gönderilirken hata: %s (%s)", user.email, e)
+    return True
 
 
 # ── Endpoint'ler ───────────────────────────────────────────────────────────────
@@ -191,7 +196,7 @@ def register(request: Request, req: RegisterRequest, response: Response, db: Ses
     # E-posta normalize edilir (strip + lowercase) — hem uniqueness kontrolünden
     # hem de kaydedilen değerden ÖNCE. has_owner_role/has_admin_role (auth_utils)
     # OWNER_EMAILS/ADMIN_EMAILS karşılaştırmasını hep lowercase yapıyor; burada
-    # normalize edilmezse case-variant bir kayıt (örn. "Erenk897@gmail.com")
+    # normalize edilmezse case-variant bir kayıt (örn. "Ali@Example.com")
     # case-sensitive uniqueness/DB lookup'ı atlatıp bootstrap listesiyle eşleşip
     # owner/admin ayrıcalığı kazanabilirdi (güvenlik denetimi).
     normalized_email = req.email.strip().lower()
@@ -294,7 +299,8 @@ def forgot_password(request: Request, req: ForgotPasswordRequest, db: Session = 
     user = repo.get_by_email(req.email)
     record_security_event(db, request, EventCategory.AUTH, EventType.PASSWORD_RESET_REQUESTED,
                           email=req.email, user_id=user.id if user else None)
-    if user and user.is_active:
+    # Sınır dolduğunda da yanıt aynı kalır; farklı olsaydı adresin kayıtlı olduğunu ele verirdi.
+    if user and user.is_active and reserve_mail("reset", user.email):
         token = _make_token()
         expires_at = datetime.now(timezone.utc) + timedelta(minutes=settings.password_reset_ttl_minutes)
         repo.create_reset_token(PasswordResetToken(user_id=user.id, token=token, expires_at=expires_at))
@@ -359,7 +365,8 @@ def resend_verification(
     if user.email_verified:
         return {"message": "Email already verified"}
     repo = UserRepository(db)
-    _send_verification_email(repo, user, req.language)
+    if not _send_verification_email(repo, user, req.language):
+        raise HTTPException(status_code=429, detail="Too many verification emails")
     logger.info("Doğrulama e-postası yeniden gönderildi: %s", user.email)
     return {"message": "Verification email sent"}
 

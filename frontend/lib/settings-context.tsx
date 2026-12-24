@@ -77,6 +77,11 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
+  // Tarayıcı büyük harfe çevirirken bu dile bakar: "tr" kalınca İngilizce "LİMİT" oluyordu.
+  useIsomorphicLayoutEffect(() => {
+    document.documentElement.lang = lang.toLowerCase();
+  }, [lang]);
+
   // Canvas effects read data-perf synchronously in their setup() (see
   // lib/theme/effects/shared.ts::density) — this must land before that
   // regular effect runs, which a layout effect guarantees (see ThemeBackground).

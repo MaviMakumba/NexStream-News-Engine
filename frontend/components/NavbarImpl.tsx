@@ -108,7 +108,8 @@ export function Navbar() {
         <div style={{ position: "fixed", inset: 0, zIndex: 30 }} onClick={close} />
       )}
 
-      <nav style={{
+      {/* Klavyeyle menüye dönülünce gizli kalmasın. */}
+      <nav onFocus={() => setVisible(true)} style={{
         borderBottom: "1px solid var(--border)",
         background: "var(--surface)",
         backdropFilter: "blur(16px)",
@@ -180,7 +181,7 @@ export function Navbar() {
                                   padding: "8px 10px", borderRadius: 10, cursor: "pointer",
                                   textAlign: "left", transition: "all 0.15s",
                                   border: `1px solid ${active ? "var(--accent)" : "var(--border)"}`,
-                                  background: active ? "var(--accent-soft)" : "rgba(0,0,0,.2)",
+                                  background: active ? "var(--accent-soft)" : "var(--chip)",
                                 }}>
                           <span style={{
                             width: 26, height: 26, borderRadius: 8, flexShrink: 0,
@@ -214,7 +215,7 @@ export function Navbar() {
                                 flex: 1, padding: "6px", borderRadius: 8, fontSize: "0.82rem",
                                 cursor: "pointer", fontWeight: 600, transition: "all 0.15s",
                                 border: `1px solid ${lang === l ? "var(--accent)" : "var(--border)"}`,
-                                background: lang === l ? "var(--accent-soft)" : "rgba(0,0,0,.2)",
+                                background: lang === l ? "var(--accent-soft)" : "var(--chip)",
                                 color: lang === l ? "var(--accent)" : "var(--text2)",
                               }}>
                         {l === "TR" ? "🇹🇷 TR" : "🇬🇧 EN"}
@@ -232,7 +233,7 @@ export function Navbar() {
                                 flex: 1, padding: "6px", borderRadius: 8, fontSize: "0.82rem",
                                 cursor: "pointer", fontWeight: 600, transition: "all 0.15s",
                                 border: `1px solid ${perf === p ? "var(--accent)" : "var(--border)"}`,
-                                background: perf === p ? "var(--accent-soft)" : "rgba(0,0,0,.2)",
+                                background: perf === p ? "var(--accent-soft)" : "var(--chip)",
                                 color: perf === p ? "var(--accent)" : "var(--text2)",
                               }}>
                         {p === "low" ? t.perfLow : t.perfHigh}
@@ -369,7 +370,7 @@ export function Navbar() {
                           width: 44, height: 44, borderRadius: 8, cursor: "pointer",
                           display: "flex", alignItems: "center", justifyContent: "center",
                           fontSize: "0.95rem", color: active ? "var(--accent)" : "var(--text2)",
-                          background: active ? "var(--accent-soft)" : "rgba(0,0,0,.2)",
+                          background: active ? "var(--accent-soft)" : "var(--chip)",
                           border: `1px solid ${active ? "var(--accent)" : "var(--border)"}`,
                         }}>
                   {th.icon}
@@ -385,7 +386,7 @@ export function Navbar() {
                         flex: 1, padding: "7px", minHeight: 44, borderRadius: 8, fontSize: "0.82rem",
                         cursor: "pointer", fontWeight: 600, transition: "all 0.15s",
                         border: `1px solid ${lang === l ? "var(--accent)" : "var(--border)"}`,
-                        background: lang === l ? "var(--accent-soft)" : "rgba(0,0,0,.2)",
+                        background: lang === l ? "var(--accent-soft)" : "var(--chip)",
                         color: lang === l ? "var(--accent)" : "var(--text2)",
                       }}>
                 {l === "TR" ? "🇹🇷 TR" : "🇬🇧 EN"}
@@ -401,7 +402,7 @@ export function Navbar() {
                         flex: 1, padding: "7px", minHeight: 44, borderRadius: 8, fontSize: "0.82rem",
                         cursor: "pointer", fontWeight: 600, transition: "all 0.15s",
                         border: `1px solid ${perf === p ? "var(--accent)" : "var(--border)"}`,
-                        background: perf === p ? "var(--accent-soft)" : "rgba(0,0,0,.2)",
+                        background: perf === p ? "var(--accent-soft)" : "var(--chip)",
                         color: perf === p ? "var(--accent)" : "var(--text2)",
                       }}>
                 {p === "low" ? t.perfLow : t.perfHigh}

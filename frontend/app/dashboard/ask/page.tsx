@@ -4,11 +4,12 @@
 // (?articleId=N) TAMAMEN ayrı state'lerde tutulur — sayfa yenilenince/kapanınca
 // kaybolur (bilinçli karar, kalıcı sohbet geçmişi YOK, bkz. spec "Kapsam dışı").
 
+import { errorText } from "@/lib/errors";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSettings } from "@/lib/settings-context";
 import { useAuth } from "@/lib/auth-context";
-import { askQuestion, ApiError } from "@/lib/api";
+import { askQuestion } from "@/lib/api";
 import type { AskMessage, RagAnswerResponse } from "@/lib/types";
 import { UI } from "@/lib/i18n";
 
@@ -25,6 +26,9 @@ function isSafeHttpUrl(url: string): boolean {
     return false;
   }
 }
+
+// Backend en çok 20 geçmiş mesaj kabul eder (AskRequest.history); fazlası 422 verir.
+const MAX_HISTORY = 20;
 
 type SessionId = "general" | `article:${number}`;
 
@@ -83,7 +87,7 @@ export default function AskPage() {
     if (!question || busy) return;
     setInput("");
     setError("");
-    const history = messages.map(({ role, content }) => ({ role, content }));
+    const history = messages.slice(-MAX_HISTORY).map(({ role, content }) => ({ role, content }));
     const userMsg: ChatMessage = { role: "user", content: question };
     setSessions((cur) => ({ ...cur, [sessionId]: [...(cur[sessionId] ?? []), userMsg] }));
     setBusy(true);
@@ -92,7 +96,7 @@ export default function AskPage() {
       const assistantMsg: ChatMessage = { role: "assistant", content: res.answer, meta: res };
       setSessions((cur) => ({ ...cur, [sessionId]: [...(cur[sessionId] ?? []), assistantMsg] }));
     } catch (err: unknown) {
-      setError(err instanceof ApiError ? err.message : t.askErrorGeneric);
+      setError(errorText(err, lang, t.askErrorGeneric));
     } finally {
       setBusy(false);
     }
@@ -116,7 +120,7 @@ export default function AskPage() {
         </h1>
         <p style={{ color: "var(--text3)", fontSize: "0.84rem" }}>{t.askPageDesc}</p>
         {articleId != null && (
-          <Link href="/dashboard/ask" style={{ fontSize: "0.78rem", color: "var(--accent)", display: "inline-block", marginTop: 6 }}>
+          <Link href="/dashboard/ask" onClick={() => setArticleId(null)} style={{ fontSize: "0.78rem", color: "var(--accent)", display: "inline-block", marginTop: 6 }}>
             ← {t.askBackToGeneral}
           </Link>
         )}

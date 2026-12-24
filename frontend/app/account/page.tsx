@@ -5,6 +5,7 @@
 // Billing dev modda (BILLING_DEV_MODE=true) yükseltme Stripe'a gitmeden
 // anında uygulanır ve kullanıcı bilgisi tazelenir.
 
+import { errorText } from "@/lib/errors";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
@@ -24,11 +25,14 @@ import type { NewsletterPrefs } from "@/lib/api";
 import { TOPICS } from "@/lib/topics";
 import { UI, TIER_DETAILS, TOPIC_LABELS } from "@/lib/i18n";
 
+const MAX_KEYWORD_CHARS = 64; // backend sınırı
+const trLower = (s: string) => s.toLocaleLowerCase("tr");
+
 const NEWSLETTER_TOPICS = TOPICS.map((t) => t.id);
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 
 export default function AccountPage() {
-  const { user, isLoading, refreshUser, logout } = useAuth();
+  const { user, isLoading, signedOut, refreshUser, logout } = useAuth();
   const { lang } = useSettings();
   const t = UI[lang];
   const router = useRouter();
@@ -66,15 +70,22 @@ export default function AccountPage() {
   const [nlSubscribed, setNlSubscribed] = useState(false);
 
   useEffect(() => {
-    if (!isLoading && !user) router.replace("/auth/login");
-  }, [isLoading, user, router]);
+    if (isLoading || user) return;
+    const here = window.location.pathname + window.location.search + window.location.hash;
+    router.replace(signedOut ? "/" : `/auth/login?next=${encodeURIComponent(here)}`);
+  }, [isLoading, user, signedOut, router]);
+
+  // `user` NESNESİ her /auth/me cevabında yenilenir; ona bağlı efekt sayfayı baştan
+  // yükleyip kaydedilmemiş bülten seçimlerini siliyordu. Kimlik yeterli.
+  const userId = user?.id;
 
   const loadUsage = useCallback(() => {
-    if (!user) return;
+    if (userId == null) return;
     fetchMyUsage(7).then(setUsage).catch(() => {});
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
+    if (userId == null) return;
     loadUsage();
     fetchBillingConfig().then(setBilling).catch(() => {});
     fetchSources().then(setSources).catch(() => {});
@@ -90,19 +101,21 @@ export default function AccountPage() {
       // RAG "haberdar et" akışından ön-doldurma (roadmap #13, bkz. AskPage
       // suggest_alert) — mevcut listeye EKLENİR, üzerine yazmaz. Kullanıcı
       // yine de kendi "Kaydet"e basmalı, otomatik kayıt YAPILMAZ.
-      const prefill = new URLSearchParams(window.location.search).get("prefillKeyword")?.trim();
-      if (prefill && !initialKeywords.some((k) => k.toLowerCase() === prefill.toLowerCase())) {
+      const prefill = new URLSearchParams(window.location.search).get("prefillKeyword")?.trim().slice(0, MAX_KEYWORD_CHARS);
+      if (prefill && !initialKeywords.some((k) => trLower(k) === trLower(prefill))) {
         initialKeywords = [...initialKeywords, prefill];
       }
       setNlKeywords(initialKeywords);
     }).catch(() => {});
-  }, [loadUsage]);
+  }, [loadUsage, userId]);
 
   if (isLoading) return <AuthLoadingScreen />;
   if (!user) return null;
 
   const info = TIER_DETAILS[lang][user.effective_tier ?? user.tier] ?? TIER_DETAILS[lang].free;
   const devMode = billing?.dev_mode ?? false;
+  const canPay = devMode || (billing?.stripe_configured ?? false);
+  const hasKey = apiKey != null || (usage?.has_api_key ?? false);
 
   async function handleUpgrade(tier: "pro" | "enterprise") {
     if (!user) return;
@@ -117,7 +130,7 @@ export default function AccountPage() {
         window.location.href = res.url;  // Stripe Checkout'a yönlendir
       }
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : t.errorOccurred);
+      alert(errorText(err, lang, t.errorOccurred));
     }
   }
 
@@ -129,7 +142,7 @@ export default function AccountPage() {
       loadUsage();
       setNotice(t.devDowngraded);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : t.errorOccurred);
+      alert(errorText(err, lang, t.errorOccurred));
     }
   }
 
@@ -139,12 +152,13 @@ export default function AccountPage() {
       const { url } = await getBillingPortal();
       window.location.href = url;
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : t.errorOccurred);
+      alert(errorText(err, lang, t.errorOccurred));
     }
   }
 
   async function handleGenerateKey() {
     if (!user) return;
+    if (hasKey && !window.confirm(t.apiKeyRotateConfirm)) return;
     setKeyBusy(true);
     try {
       const { api_key } = await generateApiKey();
@@ -152,7 +166,7 @@ export default function AccountPage() {
       setCopied(false);
       loadUsage();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : t.errorOccurred);
+      alert(errorText(err, lang, t.errorOccurred));
     } finally {
       setKeyBusy(false);
     }
@@ -160,13 +174,14 @@ export default function AccountPage() {
 
   async function handleRevokeKey() {
     if (!user) return;
+    if (!window.confirm(t.apiKeyRevokeConfirm)) return;
     setKeyBusy(true);
     try {
       await revokeApiKey();
       setApiKey(null);
       loadUsage();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : t.errorOccurred);
+      alert(errorText(err, lang, t.errorOccurred));
     } finally {
       setKeyBusy(false);
     }
@@ -190,7 +205,7 @@ export default function AccountPage() {
   function addNlKeyword() {
     const kw = nlKeywordDraft.trim();
     if (!kw) return;
-    setNlKeywords((cur) => (cur.some((x) => x.toLowerCase() === kw.toLowerCase()) ? cur : [...cur, kw]));
+    setNlKeywords((cur) => (cur.some((x) => trLower(x) === trLower(kw)) ? cur : [...cur, kw]));
     setNlKeywordDraft("");
     setNlSaved(false);
   }
@@ -215,7 +230,7 @@ export default function AccountPage() {
       setNlSubscribed(nlFrequency !== "never");
       setNlSaved(true);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : t.errorOccurred);
+      alert(errorText(err, lang, t.errorOccurred));
     } finally {
       setNlBusy(false);
     }
@@ -230,7 +245,7 @@ export default function AccountPage() {
       setNlFrequency("never");
       setNlSaved(false);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : t.errorOccurred);
+      alert(errorText(err, lang, t.errorOccurred));
     } finally {
       setNlBusy(false);
     }
@@ -241,7 +256,7 @@ export default function AccountPage() {
     try {
       await downloadExport(exportFormat);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : t.errorOccurred);
+      alert(errorText(err, lang, t.errorOccurred));
     } finally {
       setExportBusy(false);
     }
@@ -253,10 +268,9 @@ export default function AccountPage() {
     setDelError("");
     try {
       await deleteAccount(delPassword);
-      await logout();
-      router.replace("/");
+      await logout(); // yönlendirmeyi yukarıdaki efekt yapar
     } catch (err: unknown) {
-      setDelError(err instanceof Error ? err.message : t.errorOccurred);
+      setDelError(errorText(err, lang, t.errorOccurred));
     } finally {
       setDelBusy(false);
     }
@@ -271,7 +285,6 @@ export default function AccountPage() {
   }
 
   const initial = (user.name || user.email || "?")[0].toUpperCase();
-  const hasKey = apiKey != null || (usage?.has_api_key ?? false);
 
   // Kota çubuğu: limit yoksa (Enterprise) gösterilmez.
   const quotaPct = usage?.daily_limit
@@ -544,7 +557,7 @@ export default function AccountPage() {
                   <span key={kw} className="badge" style={{
                     background: "var(--accent-soft)", color: "var(--accent)", borderColor: "var(--accent-line)",
                   }}>
-                    {kw}
+                    <span title={kw} style={{ maxWidth: "min(240px, 60vw)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{kw}</span>
                     <button type="button" onClick={() => removeNlKeyword(kw)} aria-label={t.newsletterKeywordRemove}
                       style={{
                         background: "none", border: "none", color: "inherit", cursor: "pointer",
@@ -557,7 +570,7 @@ export default function AccountPage() {
               </div>
             )}
             <div style={{ display: "flex", gap: 8 }}>
-              <input type="text" value={nlKeywordDraft}
+              <input type="text" value={nlKeywordDraft} maxLength={MAX_KEYWORD_CHARS}
                 onChange={(e) => setNlKeywordDraft(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addNlKeyword(); } }}
                 placeholder={t.newsletterKeywordsPlaceholder}
@@ -665,8 +678,9 @@ export default function AccountPage() {
             </p>
             {user.email_verified ? (
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                <button onClick={() => handleUpgrade("pro")} className="btn-primary">{t.proCta}</button>
-                <button onClick={() => handleUpgrade("enterprise")} className="btn-secondary">{t.entCta}</button>
+                <button onClick={() => handleUpgrade("pro")} disabled={!canPay} className="btn-primary">{t.proCta}</button>
+                <button onClick={() => handleUpgrade("enterprise")} disabled={!canPay} className="btn-secondary">{t.entCta}</button>
+                {billing && !canPay && <p style={{ fontSize: "0.8rem", color: "var(--text3)", flexBasis: "100%" }}>{t.paymentsSoon}</p>}
               </div>
             ) : (
               <p style={{ fontSize: "0.8rem", color: "var(--neu)" }}>{t.upgradeNeedsVerification}</p>
@@ -696,7 +710,7 @@ export default function AccountPage() {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 8 }}>
             {quickLinks.map((l) => (
               <a key={l.label} href={l.href}
-                 target={l.href.startsWith("http") ? "_blank" : "_self"}
+                 target={l.href.startsWith("http") || l.href.startsWith(BASE) ? "_blank" : "_self"}
                  style={{
                    display: "block", padding: "10px 14px", textAlign: "center",
                    fontSize: "0.82rem", fontWeight: 500, color: "var(--text2)",

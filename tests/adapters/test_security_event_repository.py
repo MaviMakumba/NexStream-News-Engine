@@ -25,7 +25,7 @@ def _session():
 def _event(**overrides):
     base = dict(
         category=EventCategory.AUTH, event_type=EventType.LOGIN_FAILURE,
-        email="ali@example.com", user_id=None, ip="78.186.147.254",
+        email="ali@example.com", user_id=None, ip="203.0.113.10",
         user_agent="Mozilla/5.0", request_id="abc123", path="/auth/login", detail=None,
     )
     base.update(overrides)
@@ -41,7 +41,7 @@ def test_record_persists_all_fields_and_returns_id():
     assert len(rows) == 1
     r = rows[0]
     assert (r.category, r.event_type, r.email, r.ip, r.user_agent, r.request_id, r.path, r.detail) == (
-        "auth", "login_failure", "ali@example.com", "78.186.147.254", "Mozilla/5.0", "abc123", "/auth/login", "wrong password"
+        "auth", "login_failure", "ali@example.com", "203.0.113.10", "Mozilla/5.0", "abc123", "/auth/login", "wrong password"
     )
     assert r.created_at is not None
 

@@ -20,6 +20,12 @@ function liveToArticle(a: LiveArticle): Article {
   };
 }
 
+/** `first` sırası korunur, `second`den yalnız yeni kimlikler eklenir (React anahtarı çakışmasın). */
+function mergeById(first: Article[], second: Article[]): Article[] {
+  const ids = new Set(first.map((a) => a.id));
+  return [...first, ...second.filter((a) => !ids.has(a.id))];
+}
+
 const TOPIC_VALUES    = ["", ...TOPICS.map((t) => t.id)];
 const SENTIMENT_VALUES = ["", "Positive", "Negative", "Neutral"];
 
@@ -33,6 +39,8 @@ export default function DashboardPage() {
   const [trendingLoaded,  setTrendingLoaded]  = useState(false);
   const [sources,         setSources]         = useState<string[]>([]);
   const [loading,         setLoading]         = useState(true);
+  const [failed,          setFailed]          = useState(false);
+  const requestSeq = useRef(0);
   const [cursor,          setCursor]          = useState<string | null>(null);
   const [hasMore,         setHasMore]         = useState(true);
   const [sentiment,       setSentiment]       = useState("");
@@ -44,20 +52,24 @@ export default function DashboardPage() {
   const { articles: liveArticles } = useLiveFeedContext();
   const seenLiveIds = useRef<Set<number>>(new Set(liveArticles.map((a) => a.id)));
   useEffect(() => {
-    const newest = liveArticles[0];
-    if (!newest || seenLiveIds.current.has(newest.id)) return;
-    seenLiveIds.current.add(newest.id);
+    // Bir turda birden çok haber gelebilir; yalnız ilkine bakmak diğerlerini kaybediyordu.
+    const fresh = liveArticles.filter((a) => !seenLiveIds.current.has(a.id));
+    if (fresh.length === 0) return;
+    fresh.forEach((a) => seenLiveIds.current.add(a.id));
     // min_quality WS payload'ında yok — doğrulayamadığımız bir filtreyi sessizce
     // ihlal etmemek için bu durumda hiç enjekte etmiyoruz.
     if (minQuality != null) return;
-    if (sentiment && newest.sentiment_label !== sentiment) return;
-    if (topic && newest.topic !== topic) return;
-    if (source && newest.source !== source) return;
-    setArticles((prev) => (prev.some((x) => x.id === newest.id) ? prev : [liveToArticle(newest), ...prev]));
+    const matching = fresh.filter((a) =>
+      (!sentiment || a.sentiment_label === sentiment) && (!topic || a.topic === topic) && (!source || a.source === source));
+    setArticles((prev) => mergeById(matching.map(liveToArticle), prev));
   }, [liveArticles, sentiment, topic, source, minQuality]);
 
   const load = useCallback(async (reset: boolean, cur: string | null) => {
+    // Filtre hızlı değişince geç gelen ESKİ cevap yeni listenin üzerine yazmasın.
+    const seq = ++requestSeq.current;
     setLoading(true);
+    setFailed(false);
+    if (reset) setArticles([]);
     try {
       const page = await fetchNews({
         limit: 20,
@@ -67,13 +79,15 @@ export default function DashboardPage() {
         source:    source    || undefined,
         min_quality: minQuality,
       });
-      setArticles((prev) => reset ? page.items : [...prev, ...page.items]);
+      if (seq !== requestSeq.current) return;
+      setArticles((prev) => reset ? page.items : mergeById(prev, page.items));
       setCursor(page.next_cursor);
       setHasMore(page.next_cursor !== null);
     } catch (e) {
       console.error("fetchNews:", e);
+      if (seq === requestSeq.current) setFailed(true);
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   }, [sentiment, topic, source, minQuality]);
 
@@ -184,8 +198,18 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {!loading && failed && (
+        <div role="alert" style={{ textAlign: "center", padding: "32px 0", color: "var(--text2)" }}>
+          <p style={{ fontSize: "0.9rem", marginBottom: 12 }}>{t.newsLoadFailed}</p>
+          <button onClick={() => load(articles.length === 0, cursor)} className="btn-secondary">{t.retry}</button>
+        </div>
+      )}
+      {!loading && !failed && articles.length === 0 && (
+        <p style={{ textAlign: "center", padding: "40px 0", fontSize: "0.9rem", color: "var(--text3)" }}>{t.newsEmpty}</p>
+      )}
+
       {/* Pagination */}
-      {hasMore && !loading && (
+      {hasMore && !loading && !failed && (
         <div style={{ textAlign: "center", paddingTop: 8 }}>
           <button onClick={() => load(false, cursor)} className="btn-secondary">{t.loadMore}</button>
         </div>

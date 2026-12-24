@@ -16,6 +16,11 @@ scrape_configs:
         filters:
           - name: label
             values: ["logging=promtail"]
+    # nginx hata logu ve uvicorn erişim logu isteğin tamamını yazar: token/e-posta burada silinir.
+    pipeline_stages:
+      - replace:
+          expression: '(?i)[?&](?:token|email|key|session)=([^&\s"]+)'
+          replace: "[gizlendi]"
     relabel_configs:
       - source_labels: ["__meta_docker_container_name"]
         regex: "/(.*)"

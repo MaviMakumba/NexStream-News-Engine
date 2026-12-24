@@ -67,7 +67,7 @@ export const UI: Record<Lang, Record<string, string>> = {
     // ── Search ──
     searchPlaceholder: "bitcoin, deprem, yapay zeka…",
     searchBtn: "Ara", searchHistory: "Son aramalar", removeFromHistory: "Geçmişten kaldır",
-    noResults: "için sonuç bulunamadı",
+    noResultsFor: "“{q}” için sonuç bulunamadı",
     semanticSearch: "Semantik Arama",
     semanticDesc: "Kelime tam eşleşmese de anlamsal olarak yakın haberler bulunur.",
     matchRate: "eşleşme", searchFailed: "Arama başarısız.",
@@ -113,7 +113,7 @@ export const UI: Record<Lang, Record<string, string>> = {
 
     // ── Landing ──
     heroPre: "Türkiye Haberlerini ", heroAccent: "Yapay Zeka", heroPost: " ile Keşfet",
-    heroSub: "17 kaynaktan gerçek zamanlı akış. Duygu analizi, entity tanıma, semantik arama ve ilişki grafı — tek platformda.",
+    heroSub: "28 kaynaktan gerçek zamanlı akış. Duygu analizi, entity tanıma, semantik arama ve ilişki grafı — tek platformda.",
     ctaPrimary: "Ücretsiz Başla →", ctaSecondary: "Demo Görüntüle",
     ctaAuthed: "Panele Git →", managePlan: "Planı Yönet",
     statArticles: "Haber İndekslendi", statSources: "Aktif Kaynak",
@@ -180,6 +180,11 @@ export const UI: Record<Lang, Record<string, string>> = {
     billingPortal: "Fatura Portalı →", quickAccess: "Hızlı Erişim",
     usage: "Kullanım", sponsors: "Sponsorlar", apiDocs: "API Docs", rssFeed: "RSS Akışı",
     errorOccurred: "Hata oluştu.",
+    newsLoadFailed: "Haberler yüklenemedi.", retry: "Yeniden dene", newsEmpty: "Bu filtrelere uyan haber yok.",
+    apiKeyRotateConfirm: "Yeni anahtar üretilince eskisi hemen çalışmaz olur. Devam edilsin mi?",
+    apiKeyRevokeConfirm: "Anahtar iptal edilince onu kullanan uygulamalar hemen durur. Devam edilsin mi?",
+    paymentsSoon: "Ödeme sistemi henüz açık değil.",
+    notFoundTitle: "Sayfa bulunamadı", notFoundDesc: "Bağlantı eski ya da hatalı olabilir.", notFoundHome: "Ana sayfaya dön",
 
     // ── Hesap silme (v2.1.2) ──
     dangerZoneTitle: "Tehlikeli Bölge", dangerZoneDesc: "Hesabını sildiğinde tüm verilerin (oturumlar, API anahtarı, kullanım geçmişi, bülten aboneliği) kalıcı olarak silinir. Bu işlem geri alınamaz.",
@@ -353,7 +358,7 @@ export const UI: Record<Lang, Record<string, string>> = {
     // ── Search ──
     searchPlaceholder: "bitcoin, earthquake, AI…",
     searchBtn: "Search", searchHistory: "Recent searches", removeFromHistory: "Remove from history",
-    noResults: "no results for",
+    noResultsFor: "No results for “{q}”",
     semanticSearch: "Semantic Search",
     semanticDesc: "Finds semantically similar articles even without exact keyword matches.",
     matchRate: "match", searchFailed: "Search failed.",
@@ -399,7 +404,7 @@ export const UI: Record<Lang, Record<string, string>> = {
 
     // ── Landing ──
     heroPre: "Discover the News with ", heroAccent: "Artificial Intelligence", heroPost: "",
-    heroSub: "Real-time stream from 17 sources. Sentiment analysis, entity recognition, semantic search and a relation graph — all in one platform.",
+    heroSub: "Real-time stream from 28 sources. Sentiment analysis, entity recognition, semantic search and a relation graph — all in one platform.",
     ctaPrimary: "Start Free →", ctaSecondary: "View Demo",
     ctaAuthed: "Go to Dashboard →", managePlan: "Manage Plan",
     statArticles: "Articles Indexed", statSources: "Active Sources",
@@ -466,6 +471,11 @@ export const UI: Record<Lang, Record<string, string>> = {
     billingPortal: "Billing Portal →", quickAccess: "Quick Access",
     usage: "Usage", sponsors: "Sponsors", apiDocs: "API Docs", rssFeed: "RSS Feed",
     errorOccurred: "An error occurred.",
+    newsLoadFailed: "Couldn't load the news.", retry: "Try again", newsEmpty: "No news matches these filters.",
+    apiKeyRotateConfirm: "The old key stops working as soon as a new one is made. Continue?",
+    apiKeyRevokeConfirm: "Apps using this key will stop working right away. Continue?",
+    paymentsSoon: "Payments aren't available yet.",
+    notFoundTitle: "Page not found", notFoundDesc: "The link may be old or mistyped.", notFoundHome: "Back to home",
 
     // ── Account deletion (v2.1.2) ──
     dangerZoneTitle: "Danger Zone", dangerZoneDesc: "Deleting your account permanently removes all your data (sessions, API key, usage history, newsletter subscription). This cannot be undone.",
@@ -606,7 +616,7 @@ export const FEATURES: Record<Lang, Feature[]> = {
   TR: [
     { icon: "◈", accent: "var(--accent)",  title: "AI Sentiment Analizi", desc: "Groq ile her haberin duygu durumu, entity tanıma ve konu sınıflandırması saniyeler içinde." },
     { icon: "⬡", accent: "var(--accent2)", title: "Semantik Arama",       desc: "ChromaDB vektör veritabanı ile anlamsal arama — aradığın kelime haberde olmasa bile bulur." },
-    { icon: "◎", accent: "var(--pos)",     title: "Canlı Haber Akışı",     desc: "WebSocket ile yeni haberler anında ekrana düşüyor. 17 kaynak, sürekli güncellenen feed." },
+    { icon: "◎", accent: "var(--pos)",     title: "Canlı Haber Akışı",     desc: "WebSocket ile yeni haberler anında ekrana düşüyor. 28 kaynak, sürekli güncellenen feed." },
     { icon: "🔔", accent: "var(--accent2)", title: "Bülten", desc: "Seçtiğin kaynak ve konulara göre günlük özet e-postası al, ya da anahtar kelime eşleştiğinde anında haberdar ol.", href: "/account#newsletter" },
     { icon: "⇩", accent: "var(--neu)",     title: "Ham Veri Export", desc: "Tüm haber verini CSV veya JSON olarak indir — başlık, içerik, duygu analizi, entity ve kalite skorları dahil.", badge: "KURUMSAL", href: "/account#export" },
     { icon: "✉", accent: "var(--accent)",  title: "İletişim", desc: "Sorunuz mu var, bir haberle ilgili telif itirazınız mı var? Doğrudan bize ulaşın, gerçek bir kişi yanıtlar.", href: "/contact" },
@@ -614,7 +624,7 @@ export const FEATURES: Record<Lang, Feature[]> = {
   EN: [
     { icon: "◈", accent: "var(--accent)",  title: "AI Sentiment Analysis", desc: "Sentiment, entity recognition and topic classification for every article in seconds, powered by Groq." },
     { icon: "⬡", accent: "var(--accent2)", title: "Semantic Search",       desc: "Vector search with ChromaDB — finds the right articles even when your exact keyword isn't in the text." },
-    { icon: "◎", accent: "var(--pos)",     title: "Live News Stream",      desc: "New articles hit the screen instantly over WebSocket. 17 sources, a continuously updated feed." },
+    { icon: "◎", accent: "var(--pos)",     title: "Live News Stream",      desc: "New articles hit the screen instantly over WebSocket. 28 sources, a continuously updated feed." },
     { icon: "🔔", accent: "var(--accent2)", title: "Newsletter", desc: "Get a daily digest email for the sources and topics you pick, or an instant alert the moment a keyword matches.", href: "/account#newsletter" },
     { icon: "⇩", accent: "var(--neu)",     title: "Raw Data Export", desc: "Download all your news data as CSV or JSON — title, content, sentiment, entities and quality scores included.", badge: "ENTERPRISE", href: "/account#export" },
     { icon: "✉", accent: "var(--accent)",  title: "Contact", desc: "Got a question, or a takedown request about a story? Reach us directly — a real person replies.", href: "/contact" },
@@ -632,7 +642,7 @@ export const PRICING: Record<Lang, Plan[]> = {
       features: ["100 API isteği / gün", "Haberler & semantik arama", "Günlük digest e-posta", "10 arama sonucu"] },
     { tier: "Pro", price: "$9.99", period: "/ay", highlight: true, href: "/auth/register", cta: "Pro'ya Geç",
       features: ["2.000 API isteği / gün", "WebSocket canlı akış", "50 arama sonucu", "Anlık keyword alert", "İlişki grafı"] },
-    { tier: "Kurumsal", price: "$49.99", period: "/ay", highlight: false, href: "/auth/register", cta: "İletişime Geç",
+    { tier: "Kurumsal", price: "$49.99", period: "/ay", highlight: false, href: "/contact", cta: "İletişime Geç",
       features: ["Sınırsız API isteği", "Ham veri export", "Özel kaynak talebi (bize ulaşın)", "SLA garantisi", "Öncelikli destek"] },
   ],
   EN: [
@@ -640,7 +650,7 @@ export const PRICING: Record<Lang, Plan[]> = {
       features: ["100 API requests / day", "News & semantic search", "Daily digest email", "10 search results"] },
     { tier: "Pro", price: "$9.99", period: "/mo", highlight: true, href: "/auth/register", cta: "Go Pro",
       features: ["2,000 API requests / day", "WebSocket live stream", "50 search results", "Instant keyword alerts", "Relation graph"] },
-    { tier: "Enterprise", price: "$49.99", period: "/mo", highlight: false, href: "/auth/register", cta: "Contact Us",
+    { tier: "Enterprise", price: "$49.99", period: "/mo", highlight: false, href: "/contact", cta: "Contact Us",
       features: ["Unlimited API requests", "Raw data export", "Custom source requests (contact us)", "SLA guarantee", "Priority support"] },
   ],
 };

@@ -71,7 +71,7 @@ def test_prod_compose_passes_grafana_alert_email():
 
 def test_owner_email_not_in_tracked_docs():
     for path in (
-        "docs/superpowers/plans/2026-07-31-owner-rolu-ve-gercek-email-gonderimi.md",
+        "docs/arsiv/planlar/2026-07-31-owner-rolu-ve-gercek-email-gonderimi.md",
         "docs/superpowers/specs/2026-07-29-owner-rolu-ve-gercek-email-gonderimi-design.md",
     ):
         assert _OWNER_EMAIL_FRAGMENT not in _read(path), path

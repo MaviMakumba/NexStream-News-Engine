@@ -5,7 +5,7 @@ ConsoleEmailAdapter (boşsa — mailler sadece loglanır, geliştirme modu).
 """
 
 from abc import ABC, abstractmethod
-from typing import List, Optional
+from typing import List
 from src.domain.models.article import Article
 
 
