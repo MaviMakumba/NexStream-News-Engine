@@ -1243,14 +1243,17 @@ class NewsService:
         `failures`: haber id → başarısız deneme; LLM çalışırken aynı haber
         `_MAX_ANALYSIS_ATTEMPTS` kez çözülemezse nötr sonuçla kapatılır ki tek
         bozuk haber kuyruğun başını sonsuza dek tutmasın."""
-        articles = self.repository.get_unanalyzed_articles(limit)
-        if not articles:
+        candidates = self.repository.get_unanalyzed_articles(limit * 3)
+        if not candidates:
             return 0
         failures = Counter() if failures is None else failures
-        worst = max(failures[a.id] for a in articles)
-        articles = articles[:max(1, limit >> worst)]
+        # Hiç takılmamış haberler tam partiyle önce gider; şüpheliler onları yavaşlatmaz.
+        articles = [a for a in candidates if not failures[a.id]][:limit]
+        if not articles:
+            worst = max(failures[a.id] for a in candidates)
+            articles = candidates[:max(1, limit >> worst)]
         try:
-            results = self.analyzer.analyze_batch_or_raise([a.content for a in articles])
+            results = self.analyzer.analyze_batch_or_raise([f"{a.title}\n{a.content}" for a in articles])
         except AnalysisError as e:
             logger.warning("Toplu analiz ertelendi (%d haber bekliyor): %s", len(articles), e)
             return 0

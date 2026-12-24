@@ -8,10 +8,12 @@ import asyncio
 import logging
 from typing import Optional
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Depends
+from sqlalchemy.orm import Session
 from src.adapters.notifications.websocket_notifier import WebSocketNotifier
 from src.adapters.api.auth_utils import get_optional_user, user_effective_tier
 from src.domain.models.user import User, UserTier, tier_at_least
 from src.dependencies import get_notifier
+from src.infrastructure.config.database import get_db
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["WebSocket"])
@@ -22,11 +24,15 @@ async def websocket_feed(
     websocket: WebSocket,
     notifier: WebSocketNotifier = Depends(get_notifier),
     user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
 ):
     """
     Canlı haber akışı — Pro+ özelliği. Bağlantı kurulunca mevcut son haberler
     gönderilir, ardından her yeni haber DB poller aracılığıyla push edilir.
     """
+    # Kimlik çözüldü: DB bağlantısı soket kapanana dek tutulmasın — 15 açık sekme
+    # havuzu tüketip sürecin TÜM isteklerini kilitliyordu.
+    db.close()
     if not user or not tier_at_least(user_effective_tier(user), UserTier.PRO):
         # ÖNCE accept(), SONRA close(code=...) — handshake tamamlanmadan (101
         # Switching Protocols hiç dönmeden) close çağrılırsa Starlette

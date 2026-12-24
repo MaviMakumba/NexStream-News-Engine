@@ -29,7 +29,7 @@ def test_results_are_matched_by_id_not_position():
 
 @pytest.mark.parametrize("bad", [
     {"id": "zz"}, {"id": 1}, {"no": "id"}, "text", None,
-    _item("a1", "s", sentiment_score="high"), _item("a1", "s", sentiment_score=float("nan")),
+    _item("a1", "s", sentiment_score="high"), _item("a1", "s", sentiment_score=float("nan")), _item("a1", "s", sentiment_score=10**400),
 ])
 def test_malformed_items_do_not_break_the_others(bad):
     out = parse_batch_json(_payload(bad, _item("b2", "ok")), ["x", "y"], ["a1", "b2"])
@@ -43,7 +43,7 @@ def test_conflicting_results_for_one_article_are_rejected():
 def test_values_are_safe_to_store():
     """NUL PostgreSQL'i, dizge olmayan varlıklar trending/doğrulama kodunu patlatır."""
     item = _item("a1", "öz\x00et", sentiment_score=7,
-                 entities={"persons": ["Ali\x00", 5, None, {"x": 1}, ""], "organizations": "TRT"})
+                 entities={"persons": ["Ali\x00", "\ud800", 5, None, {"x": 1}, ""], "organizations": "TRT"})
     out = parse_batch_json(_payload(item), ["x"], ["a1"])[0]
     assert out["summary"] == "özet" and out["sentiment_score"] == 1.0
     assert out["entities"] == {"persons": ["Ali"], "organizations": [], "locations": []}

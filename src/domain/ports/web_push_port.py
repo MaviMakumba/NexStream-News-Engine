@@ -14,5 +14,5 @@ from src.domain.models.push_subscription import PushSubscription
 class WebPushPort(ABC):
     @abstractmethod
     def send(self, subscription: PushSubscription, title: str, body: str, url: str) -> bool:
-        """Gönderir; abonelik geçersizse (404/410) veya başka bir hatada False
-        döner, hiçbir zaman exception fırlatmaz (fail-open)."""
+        """Gönderir; False = abonelik kalıcı olarak geçersiz (404/410), çağıran silmeli.
+        Geçici hatalar True döner (abonelik korunur); exception fırlatmaz."""

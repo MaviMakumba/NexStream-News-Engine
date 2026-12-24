@@ -26,6 +26,8 @@ logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
 
+_FAILED_MODEL_COOLDOWN_SECONDS = 900
+
 _budget_lock = threading.Lock()
 _remaining_tokens: dict[str, int] = {}  # model adı -> son bilinen kalan TPM
 _cooldown_until: dict[str, float] = {}  # model adı -> 429 sonrası tekrar denenebileceği an (monotonic)
@@ -128,6 +130,7 @@ class PooledGroqAnalyzer(AnalysisPort):
     def _with_available_model(self, call: Callable[[GroqAnalyzer], T]) -> T:
         """`call`ı soğumada olmayan en rahat modelle çalıştırır; 429'da sıradakine geçer."""
         models = list(self._analyzers)
+        failed: set[str] = set()
         for _ in range(len(models) * self._MAX_ATTEMPTS_PER_MODEL):
             now = self._clock()
             with _budget_lock:
@@ -146,4 +149,12 @@ class PooledGroqAnalyzer(AnalysisPort):
             except GroqRateLimited as e:
                 with _budget_lock:
                     _cooldown_until[model] = self._clock() + e.retry_after
+            except AnalysisError as e:
+                # Kaldırılmış model (404) / kalıcı 5xx: dinlendir, diğer modele geç.
+                logger.error("Groq modeli %s kullanılamıyor, sıradakine geçiliyor: %s", model, e)
+                failed.add(model)
+                if failed >= set(models):
+                    raise
+                with _budget_lock:
+                    _cooldown_until[model] = self._clock() + _FAILED_MODEL_COOLDOWN_SECONDS
         raise AnalysisError("Groq havuzu: tüm modeller rate limit'te, deneme sınırı aşıldı")

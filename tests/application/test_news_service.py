@@ -103,7 +103,7 @@ def test_analyze_pending_uses_one_llm_call_for_the_whole_batch():
 
     assert service.analyze_pending(3) == 3
 
-    analyzer.analyze_batch_or_raise.assert_called_once_with(["content 1", "content 2", "content 3"])
+    analyzer.analyze_batch_or_raise.assert_called_once_with([f"{a.title}\ncontent {a.id}" for a in _pending(1, 2, 3)])
     updated = [c.args[0] for c in repo.update_article_analysis.call_args_list]
     assert [(a.id, a.summary, a.topic) for a in updated] == [(1, "s1", "Sports"), (2, "s2", "Sports"), (3, "s3", "Sports")]
     assert all(a.credibility_score is not None for a in updated)
@@ -129,7 +129,7 @@ def test_unparseable_article_is_closed_without_dragging_others_down():
     pending = {a.id: a for a in _pending(*range(1, 9))}
     repo.get_unanalyzed_articles.side_effect = lambda limit: list(pending.values())[:limit]
     repo.update_article_analysis.side_effect = lambda a: bool(pending.pop(a.id))
-    poison = "content 3"
+    poison = f"{pending[3].title}\ncontent 3"
     analyzer.analyze_batch_or_raise.side_effect = lambda texts: (
         [None] * len(texts) if poison in texts else [_analysis("ok") for _ in texts])
     failures = Counter()
@@ -139,7 +139,7 @@ def test_unparseable_article_is_closed_without_dragging_others_down():
 
     closed = {c.args[0].id: c.args[0].summary for c in repo.update_article_analysis.call_args_list}
     assert not pending and not failures
-    assert closed.pop(3) == poison
+    assert closed.pop(3) == "content 3"
     assert set(closed.values()) == {"ok"}
 
 

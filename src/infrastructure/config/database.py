@@ -12,7 +12,7 @@ DATABASE_URL = (
     f"@{settings.db_host}:{settings.db_port}/{settings.db_name}"
 )
 
-engine = create_engine(DATABASE_URL)
+engine = create_engine(DATABASE_URL, pool_pre_ping=True)  # DB yeniden başlayınca ölü bağlantı kullanma
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 

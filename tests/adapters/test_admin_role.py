@@ -46,6 +46,7 @@ def test_regular_user_has_no_role():
 def test_admin_emails_env_bootstraps_role():
     """DB'de role=user olsa bile ADMIN_EMAILS listesi yetki verir."""
     user = _make_user(is_admin=False, email="Boss@Company.com")
+    user.email_verified = True
     with patch.object(settings, "admin_emails", "boss@company.com, other@x.com"):
         assert has_admin_role(user) is True
 
@@ -120,6 +121,7 @@ def test_owner_role_flag_grants_owner():
 
 def test_owner_emails_env_bootstraps_owner_without_db_role():
     user = _make_user(email="Boss@Company.com")  # role stays USER in DB
+    user.email_verified = True
     with patch.object(settings, "owner_emails", "boss@company.com"):
         assert has_owner_role(user) is True
 
@@ -139,6 +141,7 @@ def test_effective_role_reports_owner():
 
 def test_effective_role_owner_emails_bootstrap_reports_owner_not_admin():
     user = _make_user(email="boss@company.com")
+    user.email_verified = True
     with patch.object(settings, "owner_emails", "boss@company.com"):
         assert effective_role(user) == "owner"
 

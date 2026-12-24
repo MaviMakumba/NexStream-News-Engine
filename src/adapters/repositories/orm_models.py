@@ -29,7 +29,9 @@ class NewsORM(Base):
     summary = Column(Text, nullable=True)
     sentiment_score = Column(Float, nullable=True)
     sentiment_label = Column(String(20), nullable=True)
-    entities = Column(JSON, nullable=True)
+    # none_as_null: varsayılanda None, JSON 'null' olarak yazılır ve `IS NULL`
+    # sorgusu onu bulmaz — "analiz bekleyen" haberler hiç işlenmezdi.
+    entities = Column(JSON(none_as_null=True), nullable=True)
     topic = Column(String(30), nullable=True)
     is_duplicate = Column(Boolean, nullable=False, server_default="false")
     quality_score = Column(Float, nullable=True)

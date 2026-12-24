@@ -93,7 +93,7 @@ warn_if_email_disabled(settings.environment, get_email_adapter())
 async def _broadcast_new_articles(notifier: WebSocketNotifier) -> None:
     """DB'yi 15sn'de bir sorgular, yeni haberleri WebSocket istemcilerine gönderir.
 
-    Bağlı istemci yoksa sorgu atlanır (boşuna DB yükü oluşturmaz).
+    Bağlı istemci yoksa yalnız imleç ilerletilir.
     """
     from src.adapters.repositories.news_repository import NewsRepository
 
@@ -101,8 +101,7 @@ async def _broadcast_new_articles(notifier: WebSocketNotifier) -> None:
     last_id = 0
     db = SessionLocal()
     try:
-        articles = NewsRepository(db).get_latest_news(1)
-        last_id = articles[0].id if articles else 0
+        last_id = NewsRepository(db).get_max_id()
     except Exception:
         pass
     finally:
@@ -111,11 +110,13 @@ async def _broadcast_new_articles(notifier: WebSocketNotifier) -> None:
     while True:
         try:
             await asyncio.sleep(15)
-            if notifier.connection_count == 0:
-                continue
             db = SessionLocal()
             try:
                 repo = NewsRepository(db)
+                if notifier.connection_count == 0:
+                    # İmleç ilerler: ilk bağlanan kişiye saatler öncesinin birikimi "canlı" gitmesin.
+                    last_id = repo.get_max_id()
+                    continue
                 new_articles = repo.get_articles_after_id(last_id)
                 for article in new_articles:
                     await notifier.broadcast_article(article)

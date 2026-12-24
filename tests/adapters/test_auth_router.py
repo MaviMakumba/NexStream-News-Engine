@@ -127,7 +127,7 @@ def test_register_tier_defaults_to_free(client):
         repo_instance.create_session.return_value = _make_session()
         MockRepo.return_value = repo_instance
 
-        resp = client.post("/auth/register", json={"email": "new@example.com", "password": "pass"})
+        resp = client.post("/auth/register", json={"email": "new@example.com", "password": "password1"})
 
     assert resp.json()["user"]["tier"] == "free"
 
@@ -140,7 +140,7 @@ def test_register_sets_httponly_session_cookie(client):
         repo_instance.create_session.return_value = _make_session()
         MockRepo.return_value = repo_instance
 
-        resp = client.post("/auth/register", json={"email": "a@b.com", "password": "pw"})
+        resp = client.post("/auth/register", json={"email": "a@b.com", "password": "password1"})
 
     assert "nxs_session" in resp.cookies
     assert len(resp.cookies["nxs_session"]) > 10

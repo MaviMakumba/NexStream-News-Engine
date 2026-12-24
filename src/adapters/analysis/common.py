@@ -107,13 +107,16 @@ def _normalize_or_none(candidates: List[dict], text: str) -> Optional[dict]:
         return None
     try:
         return _normalize_result(candidates[0], text)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
 def _clean(value, max_chars: int) -> str:
-    """Model çıktısından DB'ye yazılabilir metin: dizge değilse boş, NUL'suz (PostgreSQL reddeder), sınırlı."""
-    return value.replace("\x00", "").strip()[:max_chars] if isinstance(value, str) else ""
+    """Model çıktısından DB'ye yazılabilir metin: dizge değilse boş, sınırlı; PostgreSQL'in
+    reddettiği NUL ve eşsiz surrogate karakterleri atılır."""
+    if not isinstance(value, str):
+        return ""
+    return value.encode("utf-8", "ignore").decode("utf-8").replace("\x00", "").strip()[:max_chars]
 
 
 def _load_json(content: str):

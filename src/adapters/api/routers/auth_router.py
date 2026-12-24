@@ -44,7 +44,7 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     # bcrypt girdiyi zaten 72 byte'a kırpıyor; üst sınır olmaması sadece
     # gereksiz CPU/bant genişliği tüketimine açık kapı bırakıyordu (güvenlik denetimi).
-    password: str = Field(..., max_length=128)
+    password: str = Field(..., min_length=8, max_length=128)
     # DB kolonu VARCHAR(255) — sınırsız kabul edip Postgres'te patlamak yerine 422 dön.
     name: str = Field("", max_length=255)
     language: str = "TR"
@@ -62,7 +62,7 @@ class ForgotPasswordRequest(BaseModel):
 
 class ResetPasswordRequest(BaseModel):
     token: str = Field(..., max_length=256)
-    password: str = Field(..., max_length=128)
+    password: str = Field(..., min_length=8, max_length=128)
 
 
 class ResendVerificationRequest(BaseModel):
@@ -333,6 +333,8 @@ def reset_password(request: Request, req: ResetPasswordRequest, db: Session = De
 
     repo.update_password(reset_token.user_id, _hash_password(req.password))
     repo.delete_sessions_for_user(reset_token.user_id)
+    # Hesabı ele geçiren kişinin ürettiği API anahtarı da şifreyle birlikte düşsün.
+    repo.set_api_key(reset_token.user_id, None)
     record_security_event(db, request, EventCategory.AUTH, EventType.PASSWORD_RESET_DONE, user_id=reset_token.user_id)
 
     logger.info("Şifre sıfırlandı: user_id=%s", reset_token.user_id)

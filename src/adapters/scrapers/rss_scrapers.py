@@ -8,7 +8,7 @@ exception yutulur, boş liste döner. Kaynak başına 25 haber limiti vardır.
 import logging
 import httpx
 from bs4 import BeautifulSoup
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import List, Optional
 from src.adapters.scrapers.http_identity import BROWSER_USER_AGENT
@@ -17,6 +17,17 @@ from src.domain.models.article import Article
 from src.domain.policies.ingest_policy import sort_newest_first
 
 logger = logging.getLogger(__name__)
+
+
+def _corrected_pub_date(item, offset: timedelta) -> Optional[datetime]:
+    """Yayın tarihi; kaynak saat dilimini yanlış etiketliyorsa `offset` ile düzeltilir.
+    Gelecekteki tarih şimdiye kırpılır, yoksa o haber akışın tepesine yapışır."""
+    published = _parse_pub_date(item)
+    if published is None:
+        return None
+    if published.tzinfo is None:
+        published = published.replace(tzinfo=timezone.utc)
+    return min(published + offset, datetime.now(timezone.utc))
 
 
 def _parse_pub_date(item) -> Optional[datetime]:
@@ -44,6 +55,7 @@ class BaseRssScraper(NewsScraperPort):
     language: str = "TR"
     focus_topic: Optional[str] = None
     daily_cap: Optional[int] = None
+    pub_date_offset: timedelta = timedelta(0)
 
     # Bare "Mozilla/5.0" klasik bot imzasıdır — gerçek tarayıcılar hiçbir zaman
     # tek başına göndermez. AA'nın WAF'ı bunu tanıyıp bağlantıyı TLS seviyesinde
@@ -89,7 +101,7 @@ class BaseRssScraper(NewsScraperPort):
                     content=content_text,
                     source=self.source_name,
                     url=url,
-                    published_at=_parse_pub_date(item),
+                    published_at=_corrected_pub_date(item, self.pub_date_offset),
                 ))
             # Önce HEPSİNİ ayrıştır, tarihe göre sırala, SONRA dilimle: tarih sırasız feed'lerde
             # (ScienceDaily 60, BBC Health 52 öğe) "ilk N" taze haberi kaçırıp bayatı alıyordu.
@@ -153,6 +165,9 @@ class SabahScraper(BaseRssScraper):
 
 
 class CNNTurkScraper(BaseRssScraper):
+    # Feed Türkiye saatini "GMT" diye etiketliyor (24 Ara 2026): 17:00 GMT aslında 14:00.
+    pub_date_offset = timedelta(hours=-3)
+
     def __init__(self):
         # 31 Ağu 2026: eski URL (feed/rss/guncel/rss.xml) CNN Türk'ün KENDİ
         # tarafında donmuş — 1 Temmuz 2026'dan beri hiç güncellenmiyor (200

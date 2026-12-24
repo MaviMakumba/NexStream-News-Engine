@@ -105,7 +105,7 @@ class UserRepository(UserRepositoryPort):
         return self._to_user(orm)
 
     def get_by_email(self, email: str) -> Optional[User]:
-        orm = self.db.query(UserORM).filter(UserORM.email == email).first()
+        orm = self.db.query(UserORM).filter(UserORM.email == email.strip().lower()).first()
         return self._to_user(orm) if orm else None
 
     def get_by_id(self, user_id: int) -> Optional[User]:

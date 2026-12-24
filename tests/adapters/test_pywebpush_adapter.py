@@ -50,7 +50,7 @@ def test_send_not_found_subscription_returns_false():
     assert result is False
 
 
-def test_send_server_error_returns_false_and_logs(caplog):
+def test_send_server_error_keeps_subscription_and_logs(caplog):
     from src.adapters.notifications.pywebpush_adapter import PyWebPushAdapter
     caplog.set_level(logging.WARNING)
     adapter = PyWebPushAdapter()
@@ -58,15 +58,15 @@ def test_send_server_error_returns_false_and_logs(caplog):
     with patch("src.adapters.notifications.pywebpush_adapter.webpush", side_effect=exc):
         result = adapter.send(_sub(), title="t", body="b", url="https://x.com/1")
 
-    assert result is False
+    assert result is True
     assert "gönderilemedi" in caplog.text
 
 
-def test_send_exception_without_response_returns_false():
+def test_send_exception_without_response_keeps_subscription():
     from src.adapters.notifications.pywebpush_adapter import PyWebPushAdapter
     adapter = PyWebPushAdapter()
     exc = WebPushException("network error", response=None)
     with patch("src.adapters.notifications.pywebpush_adapter.webpush", side_effect=exc):
         result = adapter.send(_sub(), title="t", body="b", url="https://x.com/1")
 
-    assert result is False
+    assert result is True

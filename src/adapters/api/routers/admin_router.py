@@ -209,6 +209,7 @@ def update_user_active(
         raise HTTPException(status_code=404, detail="User not found")
     if not req.is_active:
         repo.delete_sessions_for_user(user_id)
+        repo.set_api_key(user_id, None)
     record_security_event(
         db, request, EventCategory.ADMIN,
         EventType.USER_UNBANNED if req.is_active else EventType.USER_BANNED,
