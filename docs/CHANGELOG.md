@@ -1558,6 +1558,15 @@ Kalan sınır: Groq `gpt-oss-120b` TPM limiti 8000 — soru ≈2K token + sorgu 
 - `nexstream_tls_cert_days_remaining` ilk ölçümden önce 0 yerine NaN (deploy sonrası ~2 dk "0 gün kaldı" görünüyordu).
 - Doğrulama: pytest 1295 yeşil, `next build` temiz, unit 8/8, mobil Playwright 120/120.
 
+### 24 Aralık 2026 — AWS hesabı kapandı, prod Google Cloud'a taşındı
+
+- **Belirti:** Cloudflare 522, AWS anahtarı `InvalidClientTokenId`. AWS Support teyit etti: Free Plan kredisi bitti, hesap o gün otomatik kapandı.
+- **Kök neden:** 7 Eki'deki "~$0,37/gün, 28 Ocak'a kadar yeter" notu yanlıştı; $73,84 kredi 79 günde bitti (~$0,93/gün — ilk ölçüm doğruymuş). Bakiye bir daha kontrol edilmedi, izleme ve yedek aynı sunucudaydı, uyarı gelmedi.
+- **Karar:** Paid'e geçilmedi; eski veriden (haber arşivi, hesaplar) bilerek vazgeçildi. Oracle A1'de yer yoktu, Azure for Students doğrulamadı, Google Cloud denemesi seçildi.
+- **Değişenler:** deploy SSM → SSH (host anahtarı sabitli, sağlayıcıdan bağımsız); `bootstrap_server.sh` boş Ubuntu'dan çalışan yığına götürür; `uptime.yml` + `check_server.sh` dışarıdan izleme; kredi için bütçe uyarısı.
+- **Bulunan tuzaklar:** (1) `OWNER_EMAILS` e-posta doğrulaması istemiyor, boş DB'de adresi ilk kaydeden owner olurdu → prod'da boşaltıldı. (2) `import src.main` ile tablo kurmak `AIOKafkaProducer` event loop istediği için patlar → `init_db.py`.
+- **Ders:** Ücretsiz planın bitiş tarihi tahminle değil uyarıyla izlenir; yedek ve alarm, izlediği sunucunun dışında durmalı.
+
 ## PRODUCTION DEPLOYMENT NOTLARI — ilk deployment tarihçesi (v1.6+)
 
 Güncel/canlı deployment komutları için `CLAUDE.md`'nin "PRODUCTION DEPLOYMENT
