@@ -137,9 +137,10 @@ class Settings(BaseSettings):
     # Tek LLM isteğinde analiz edilen haber. 2 birincil model x 100 istek x 8 =
     # 1600 haber/gün; günlük alım tavanı 950 (test_source_portfolio.py).
     analysis_batch_size: int = 8
-    # Parti dolmadıysa kısmi parti için bekleme (sn). 10 dk → en çok 144 istek/gün,
-    # yani az haberli günde de 200 isteklik birincil kota aşılmaz.
-    analysis_max_wait_seconds: int = 600
+    # Parti dolmadıysa sıradaki deneme için bekleme (sn). En kötü günde bile (950 haber,
+    # araya serpilmiş kısmi partiler) 200 isteklik birincil kota aşılmaz —
+    # test_worst_day_fits_the_free_quota bu hesabı zorlar.
+    analysis_max_wait_seconds: int = 1080
 
     # ── API güvenliği ──────────────────────────────────────────────────────
     # Paylaşımlı makine-makine anahtarı (X-API-Key). İnsan kullanıcılar için

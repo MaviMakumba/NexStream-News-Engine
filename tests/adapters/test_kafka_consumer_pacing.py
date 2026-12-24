@@ -75,6 +75,9 @@ def test_analysis_loop_survives_errors_and_keeps_failure_counts():
     assert isinstance(first, Counter) and first is second
 
 
-def test_partial_batches_fit_the_free_quota():
-    """Az haberli günde kısmi partiler iki birincil modelin 200 isteğini aşmamalı."""
-    assert 86400 / settings.analysis_max_wait_seconds < 200
+def test_worst_day_fits_the_free_quota():
+    """Tavan 950 haber/gün (test_source_portfolio.py), 2 birincil model x 100 istek.
+    En kötü durum: her beklemede 1 haberlik kısmi parti, kalan haberler dolu partilerde."""
+    partial = 86400 // settings.analysis_max_wait_seconds
+    full = -(-(950 - partial) // settings.analysis_batch_size)
+    assert partial + full <= 200

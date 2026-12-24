@@ -46,7 +46,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 # LLM çalışırken aynı haber bu kadar partide çözülemezse nötr sonuçla kapatılır.
-_MAX_ANALYSIS_ATTEMPTS = 3
+# Her başarısızlıkta parti yarıya iner (8→4→2→1): son denemede haber tek başınadır,
+# yani bozuk bir haber yanındaki sağlam haberleri nötre düşüremez.
+_MAX_ANALYSIS_ATTEMPTS = 4
 
 # Hybrid search alan ağırlıkları: başlık eşleşmesi içerik eşleşmesinden değerlidir.
 _FIELD_WEIGHTS = {"title": 0.9, "summary": 0.7, "content": 0.5}
@@ -1245,6 +1247,8 @@ class NewsService:
         if not articles:
             return 0
         failures = Counter() if failures is None else failures
+        worst = max(failures[a.id] for a in articles)
+        articles = articles[:max(1, limit >> worst)]
         try:
             results = self.analyzer.analyze_batch_or_raise([a.content for a in articles])
         except AnalysisError as e:
@@ -1253,15 +1257,15 @@ class NewsService:
 
         completed = 0
         for article, result in zip(articles, results):
-            if result is None:
+            done = result is not None and self._complete_analysis(article, result)
+            if not done:
                 failures[article.id] += 1
-                if failures[article.id] < _MAX_ANALYSIS_ATTEMPTS:
-                    continue
-                logger.warning("Haber %d denemede analiz edilemedi, nötr kapatılıyor (id=%s)",
-                               _MAX_ANALYSIS_ATTEMPTS, article.id)
-                result = neutral_analysis(article.content)
-            failures.pop(article.id, None)
-            if self._complete_analysis(article, result):
+                if failures[article.id] >= _MAX_ANALYSIS_ATTEMPTS:
+                    logger.warning("Haber %d denemede analiz edilemedi, nötr kapatılıyor (id=%s)",
+                                   _MAX_ANALYSIS_ATTEMPTS, article.id)
+                    done = self._complete_analysis(article, neutral_analysis(article.content))
+            if done:
+                failures.pop(article.id, None)
                 completed += 1
         logger.info("Toplu analiz: %d/%d haber tamamlandı", completed, len(articles))
         return completed

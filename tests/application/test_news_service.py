@@ -123,18 +123,35 @@ def test_analyze_pending_leaves_articles_pending_when_quota_is_exhausted():
     assert not failures
 
 
-def test_unparseable_article_is_closed_after_three_attempts():
-    """Tek bozuk haber kuyruğun başını sonsuza dek tutmamalı."""
-    service, repo, analyzer = make_pending_service(1)
-    analyzer.analyze_batch_or_raise.return_value = [None]
+def test_unparseable_article_is_closed_without_dragging_others_down():
+    """Partiyi bozan tek haber yalnız kendisi nötre düşmeli, kuyruk da tıkanmamalı."""
+    service, repo, analyzer = make_pending_service()
+    pending = {a.id: a for a in _pending(*range(1, 9))}
+    repo.get_unanalyzed_articles.side_effect = lambda limit: list(pending.values())[:limit]
+    repo.update_article_analysis.side_effect = lambda a: bool(pending.pop(a.id))
+    poison = "content 3"
+    analyzer.analyze_batch_or_raise.side_effect = lambda texts: (
+        [None] * len(texts) if poison in texts else [_analysis("ok") for _ in texts])
     failures = Counter()
 
-    assert [service.analyze_pending(1, failures) for _ in range(3)] == [0, 0, 1]
+    for _ in range(12):
+        service.analyze_pending(8, failures)
 
-    closed = repo.update_article_analysis.call_args.args[0]
-    assert (closed.sentiment_label, closed.topic) == ("Neutral", "Other")
-    assert closed.entities is not None
-    assert not failures
+    closed = {c.args[0].id: c.args[0].summary for c in repo.update_article_analysis.call_args_list}
+    assert not pending and not failures
+    assert closed.pop(3) == poison
+    assert set(closed.values()) == {"ok"}
+
+
+def test_failed_save_counts_as_an_attempt():
+    """Sonuç DB'ye yazılamıyorsa haber sonsuza dek kotayı yemesin."""
+    service, repo, analyzer = make_pending_service(1)
+    analyzer.analyze_batch_or_raise.return_value = [_analysis("bad")]
+    repo.update_article_analysis.side_effect = lambda a: a.summary != "bad"
+    failures = Counter()
+
+    assert [service.analyze_pending(1, failures) for _ in range(4)] == [0, 0, 0, 1]
+    assert repo.update_article_analysis.call_args.args[0].sentiment_label == "Neutral"
 
 
 def test_analyze_pending_does_nothing_when_queue_is_empty():
