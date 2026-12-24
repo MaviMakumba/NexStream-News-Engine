@@ -2,7 +2,7 @@
 import logging
 from typing import Optional
 from src.adapters.analysis.groq_pool import PooledGroqAnalyzer
-from src.adapters.analysis.token_budget import RollingTokenBudget
+from src.adapters.analysis.token_budget import RollingBudget
 from src.adapters.analysis.huggingface_analyzer import HuggingFaceAnalyzer
 from src.adapters.analysis.fallback_analyzer import FallbackAnalyzer
 from src.adapters.analysis.groq_query_expander import GroqQueryExpander
@@ -30,7 +30,8 @@ def build_analyzer() -> AnalysisPort:
         PooledGroqAnalyzer(
             _split_models(settings.groq_model_pool),
             overflow_models=_split_models(settings.groq_overflow_model_pool),
-            overflow_budget=RollingTokenBudget(settings.groq_overflow_daily_token_budget),
+            overflow_budget=RollingBudget(settings.groq_overflow_daily_token_budget),
+            overflow_request_budget=RollingBudget(settings.groq_overflow_daily_request_budget),
         )
     ]
     if settings.huggingface_api_key:

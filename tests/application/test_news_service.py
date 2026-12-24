@@ -1,4 +1,5 @@
 import asyncio
+from collections import Counter
 import pytest
 from datetime import datetime, timezone, timedelta
 from unittest.mock import MagicMock, AsyncMock, patch
@@ -25,8 +26,8 @@ def make_service():
     }
     return NewsService(repository=mock_repo, analyzer=mock_analyzer), mock_repo, mock_analyzer
 
-def test_update_saves_analyzed_article():
-    """Haber analiz edilip kaydediliyor mu?"""
+def test_update_saves_article_without_waiting_for_the_llm():
+    """Haber LLM beklemeden kaydedilir; analiz alanları boş kalır (analyze_pending doldurur)."""
     service, mock_repo, mock_analyzer = make_service()
     mock_scraper = MagicMock()
     mock_scraper.fetch_news = AsyncMock(return_value=[make_article()])
@@ -34,12 +35,11 @@ def test_update_saves_analyzed_article():
 
     asyncio.run(service.update_news_from_source(mock_scraper))
 
-    mock_analyzer.analyze_text.assert_called_once_with("Good news today")
+    assert mock_analyzer.method_calls == []
     mock_repo.save_article.assert_called_once()
     saved = mock_repo.save_article.call_args[0][0]
-    assert saved.sentiment_label == "Positive"
-    assert saved.sentiment_score == 0.8
-    assert saved.summary == "Good news today"
+    assert saved.entities is None
+    assert saved.sentiment_label is None
 
 def test_update_multiple_articles():
     """Birden fazla haber kaydediliyor mu?"""
@@ -52,10 +52,7 @@ def test_update_multiple_articles():
     ])
     mock_repo.save_article.return_value = True
 
-    # Haber başına 2sn'lik Groq throttle'ı bu testi 4 saniye bekletiyordu;
-    # test throttle'ı değil kaydetme sayısını doğruluyor.
-    with patch("src.application.services.news_service.asyncio.sleep", new=AsyncMock()):
-        asyncio.run(service.update_news_from_source(mock_scraper))
+    asyncio.run(service.update_news_from_source(mock_scraper))
 
     assert mock_repo.save_article.call_count == 3
 
@@ -73,59 +70,78 @@ def test_update_respects_max_new_articles_cap():
     ])
     mock_repo.save_article.return_value = True
 
-    with patch("src.application.services.news_service.asyncio.sleep", new=AsyncMock()):
-        asyncio.run(service.update_news_from_source(mock_scraper, max_new_articles=2))
+    asyncio.run(service.update_news_from_source(mock_scraper, max_new_articles=2))
 
     assert mock_repo.save_article.call_count == 2
-    assert mock_analyzer.analyze_text.call_count == 2
 
-def test_update_throttle_uses_configured_interval():
-    """Makaleler arası bekleme artık sabit 2sn değil, settings.groq_request_
-    interval_seconds'tan okunuyor — eski sabit RPM=30'u hedefliyordu ama
-    Groq'un asıl darboğazı TPM=8000 idi, 2sn bunun için fazla hızlıydı
-    (1 Eyl 2026, canlı teşhis, bkz. CLAUDE.md roadmap #25)."""
-    from src.infrastructure.config.settings import settings
-    service, mock_repo, _ = make_service()
-    mock_scraper = MagicMock()
-    mock_scraper.fetch_news = AsyncMock(return_value=[
-        make_article("https://bbc.com/1"),
-        make_article("https://bbc.com/2"),
-    ])
-    mock_repo.save_article.return_value = True
+def _pending(*ids):
+    articles = []
+    for i in ids:
+        a = make_article(f"https://bbc.com/{i}")
+        a.id, a.content = i, f"content {i}"
+        articles.append(a)
+    return articles
 
-    with patch("src.application.services.news_service.asyncio.sleep", new=AsyncMock()) as mock_sleep:
-        asyncio.run(service.update_news_from_source(mock_scraper))
 
-    mock_sleep.assert_called_once_with(settings.groq_request_interval_seconds)
+def _analysis(summary):
+    return {"sentiment_score": 0.8, "sentiment_label": "Positive", "summary": summary,
+            "entities": {"persons": [], "organizations": [], "locations": []}, "topic": "Sports"}
 
-def test_reanalyze_missed_throttles_between_calls():
-    """reanalyze_missed art arda (0sn boşlukla) Groq çağrısı yapıyordu — TPM
-    kovasını (leaky bucket) anlık patlatan 3 burst kaynağından biriydi (bkz.
-    roadmap #25, 1 Eyl 2026 canlı teşhis). Artık update_news_from_source ile
-    AYNI güvenli aralığı paylaşmalı."""
-    from src.infrastructure.config.settings import settings
-    service, mock_repo, mock_analyzer = make_service()
-    articles = [make_article(f"https://bbc.com/{i}") for i in range(3)]
-    mock_repo.get_unanalyzed_articles.return_value = articles
-    mock_repo.update_article_analysis.return_value = True
 
-    with patch("src.application.services.news_service.time.sleep") as mock_sleep:
-        service.reanalyze_missed(3)
+def make_pending_service(*ids):
+    service, repo, analyzer = make_service()
+    repo.get_unanalyzed_articles.return_value = _pending(*ids)
+    repo.get_recent_articles_with_entities.return_value = []
+    repo.update_article_analysis.return_value = True
+    return service, repo, analyzer
 
-    # 3 makale = ilk çağrıdan önce bekleme yok, aralarda 2 bekleme
-    assert mock_sleep.call_count == 2
-    mock_sleep.assert_called_with(settings.groq_request_interval_seconds)
 
-def test_reanalyze_missed_single_article_does_not_throttle():
-    """Tek makale varsa beklenecek ikinci bir çağrı yok, sleep hiç çağrılmaz."""
-    service, mock_repo, mock_analyzer = make_service()
-    mock_repo.get_unanalyzed_articles.return_value = [make_article()]
-    mock_repo.update_article_analysis.return_value = True
+def test_analyze_pending_uses_one_llm_call_for_the_whole_batch():
+    """Groq kotası istek sayısıyla sınırlı: N haber = 1 istek olmalı."""
+    service, repo, analyzer = make_pending_service(1, 2, 3)
+    analyzer.analyze_batch_or_raise.return_value = [_analysis("s1"), _analysis("s2"), _analysis("s3")]
 
-    with patch("src.application.services.news_service.time.sleep") as mock_sleep:
-        service.reanalyze_missed(1)
+    assert service.analyze_pending(3) == 3
 
-    mock_sleep.assert_not_called()
+    analyzer.analyze_batch_or_raise.assert_called_once_with(["content 1", "content 2", "content 3"])
+    updated = [c.args[0] for c in repo.update_article_analysis.call_args_list]
+    assert [(a.id, a.summary, a.topic) for a in updated] == [(1, "s1", "Sports"), (2, "s2", "Sports"), (3, "s3", "Sports")]
+    assert all(a.credibility_score is not None for a in updated)
+
+
+def test_analyze_pending_leaves_articles_pending_when_quota_is_exhausted():
+    """Kota/ağ hatasında nötr değer YAZILMAZ — kota açılınca gerçek analiz gelsin."""
+    from src.domain.ports.analysis_port import AnalysisError
+    service, repo, analyzer = make_pending_service(1)
+    analyzer.analyze_batch_or_raise.side_effect = AnalysisError("RPD")
+    failures = Counter()
+
+    for _ in range(5):
+        assert service.analyze_pending(1, failures) == 0
+
+    repo.update_article_analysis.assert_not_called()
+    assert not failures
+
+
+def test_unparseable_article_is_closed_after_three_attempts():
+    """Tek bozuk haber kuyruğun başını sonsuza dek tutmamalı."""
+    service, repo, analyzer = make_pending_service(1)
+    analyzer.analyze_batch_or_raise.return_value = [None]
+    failures = Counter()
+
+    assert [service.analyze_pending(1, failures) for _ in range(3)] == [0, 0, 1]
+
+    closed = repo.update_article_analysis.call_args.args[0]
+    assert (closed.sentiment_label, closed.topic) == ("Neutral", "Other")
+    assert closed.entities is not None
+    assert not failures
+
+
+def test_analyze_pending_does_nothing_when_queue_is_empty():
+    service, _, analyzer = make_pending_service()
+    assert service.analyze_pending(8) == 0
+    analyzer.analyze_batch_or_raise.assert_not_called()
+
 
 def test_update_empty_source():
     """Scraper boş liste dönerse hata vermemeli"""
@@ -135,7 +151,7 @@ def test_update_empty_source():
 
     asyncio.run(service.update_news_from_source(mock_scraper))
 
-    mock_analyzer.analyze_text.assert_not_called()
+    assert mock_analyzer.method_calls == []
     mock_repo.save_article.assert_not_called()
 
 def test_update_skips_existing_articles():
@@ -147,7 +163,7 @@ def test_update_skips_existing_articles():
 
     asyncio.run(service.update_news_from_source(mock_scraper))
 
-    mock_analyzer.analyze_text.assert_not_called()
+    assert mock_analyzer.method_calls == []
     mock_repo.save_article.assert_not_called()
 
 def test_near_duplicate_skips_groq_and_copies_neighbor_analysis():
@@ -172,7 +188,7 @@ def test_near_duplicate_skips_groq_and_copies_neighbor_analysis():
 
     asyncio.run(service.update_news_from_source(mock_scraper))
 
-    mock_analyzer.analyze_text.assert_not_called()
+    assert mock_analyzer.method_calls == []
     saved = mock_repo.save_article.call_args[0][0]
     assert saved.is_duplicate is True
     assert saved.summary == "Komşunun özeti"
@@ -180,41 +196,14 @@ def test_near_duplicate_skips_groq_and_copies_neighbor_analysis():
     assert saved.topic == "Politics"
     assert saved.entities == {"persons": ["X"]}
 
-def test_non_duplicate_still_calls_groq():
-    """Near-duplicate DEĞİLSE eski akış (Groq çağrısı) aynen çalışmalı."""
-    mock_repo = MagicMock()
-    mock_repo.bulk_exists.return_value = set()
-    mock_repo.save_article.return_value = True
-    mock_analyzer = MagicMock()
-    mock_analyzer.analyze_text.return_value = {
-        "sentiment_score": 0.8, "sentiment_label": "Positive",
-        "summary": "Good news today", "entities": {}, "topic": "Other",
-    }
-    mock_search = MagicMock()
-    mock_search.find_near_duplicate_source.return_value = None
-
-    service = NewsService(repository=mock_repo, analyzer=mock_analyzer, search_repository=mock_search)
-    mock_scraper = MagicMock()
-    mock_scraper.fetch_news = AsyncMock(return_value=[make_article()])
-
-    asyncio.run(service.update_news_from_source(mock_scraper))
-
-    mock_analyzer.analyze_text.assert_called_once()
-    saved = mock_repo.save_article.call_args[0][0]
-    assert saved.is_duplicate is False
-
-def test_near_duplicate_falls_back_to_groq_when_neighbor_missing():
-    """Komşu id bulunuyor ama DB'den çekilemiyorsa (silinmiş/hata) Groq'a
-    fail-open düşülmeli — sessizce boş kart üretilmemeli."""
+def test_near_duplicate_stays_pending_when_neighbor_missing():
+    """Komşu id bulunuyor ama DB'den çekilemiyorsa (silinmiş/hata) haber
+    analiz kuyruğunda kalmalı."""
     mock_repo = MagicMock()
     mock_repo.bulk_exists.return_value = set()
     mock_repo.save_article.return_value = True
     mock_repo.get_article_by_id.return_value = None
     mock_analyzer = MagicMock()
-    mock_analyzer.analyze_text.return_value = {
-        "sentiment_score": 0.0, "sentiment_label": "Neutral",
-        "summary": "Fallback", "entities": {}, "topic": "Other",
-    }
     mock_search = MagicMock()
     mock_search.find_near_duplicate_source.return_value = 999
 
@@ -224,7 +213,9 @@ def test_near_duplicate_falls_back_to_groq_when_neighbor_missing():
 
     asyncio.run(service.update_news_from_source(mock_scraper))
 
-    mock_analyzer.analyze_text.assert_called_once()
+    saved = mock_repo.save_article.call_args[0][0]
+    assert saved.entities is None
+    assert saved.is_duplicate is False
 
 def test_list_news_passes_filters():
     """list_news filteleri repository'ye iletiyor mu?"""
@@ -1455,8 +1446,7 @@ def _dated(url, hours_ago):
 def _run_update(service, articles, **kwargs):
     scraper = MagicMock()
     scraper.fetch_news = AsyncMock(return_value=articles)
-    with patch("src.application.services.news_service.asyncio.sleep", new=AsyncMock()):
-        asyncio.run(service.update_news_from_source(scraper, **kwargs))
+    asyncio.run(service.update_news_from_source(scraper, **kwargs))
 
 
 def test_update_analyzes_freshest_articles_first():
@@ -1471,7 +1461,7 @@ def test_update_skips_articles_older_than_max_age():
     service, mock_repo, mock_analyzer = make_service()
     mock_repo.save_article.return_value = True
     _run_update(service, [_dated("https://x/fresh", 5), _dated("https://x/stale", 60)])
-    assert mock_analyzer.analyze_text.call_count == 1
+    assert mock_repo.save_article.call_count == 1
     assert mock_repo.save_article.call_args.args[0].url == "https://x/fresh"
 
 
@@ -1480,7 +1470,7 @@ def test_update_daily_cap_limits_to_remaining_budget():
     mock_repo.save_article.return_value = True
     mock_repo.count_articles_since.return_value = 8          # bugün zaten 8 kaydedilmiş
     _run_update(service, [_dated(f"https://x/{i}", i) for i in range(1, 6)], daily_cap=10)
-    assert mock_analyzer.analyze_text.call_count == 2       # 10 - 8
+    assert mock_repo.save_article.call_count == 2           # 10 - 8
 
 
 def test_update_exhausted_daily_cap_makes_no_groq_call_and_counts_capping():
@@ -1489,7 +1479,7 @@ def test_update_exhausted_daily_cap_makes_no_groq_call_and_counts_capping():
     mock_repo.count_articles_since.return_value = 10
     before = source_capped_total.labels(source="BBC")._value.get()
     _run_update(service, [_dated("https://x/1", 1)], daily_cap=10)
-    mock_analyzer.analyze_text.assert_not_called()
+    assert mock_analyzer.method_calls == []
     mock_repo.save_article.assert_not_called()
     assert source_capped_total.labels(source="BBC")._value.get() == before + 1
 

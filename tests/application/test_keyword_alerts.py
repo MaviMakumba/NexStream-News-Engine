@@ -107,23 +107,24 @@ def test_alert_checked_in_update_news_flow():
 
     mock_scraper.fetch_news = _fetch
 
-    analyze_result = {
+    service = NewsService(
+        repository=mock_repo,
+        analyzer=mock_analyzer,
+        subscriber_repository=mock_sub_repo,
+        email_port=mock_email,
+    )
+    asyncio.run(service.update_news_from_source(mock_scraper))
+    # Analiz bitmeden bildirim gitmez (özet boş mail olurdu).
+    mock_sub_repo.get_active_subscribers.assert_not_called()
+
+    mock_repo.get_unanalyzed_articles.return_value = [article]
+    mock_repo.get_recent_articles_with_entities.return_value = []
+    mock_repo.update_article_analysis.return_value = True
+    mock_analyzer.analyze_batch_or_raise.return_value = [{
         "sentiment_score": 0.5, "sentiment_label": "Positive",
         "summary": "özet", "entities": {}, "topic": "Sports",
-    }
-
-    async def run():
-        service = NewsService(
-            repository=mock_repo,
-            analyzer=mock_analyzer,
-            subscriber_repository=mock_sub_repo,
-            email_port=mock_email,
-        )
-        with patch("src.application.services.news_service.asyncio.get_running_loop") as mock_loop:
-            mock_loop.return_value.run_in_executor = AsyncMock(return_value=analyze_result)
-            await service.update_news_from_source(mock_scraper)
-
-    asyncio.run(run())
+    }]
+    service.analyze_pending(1)
     mock_sub_repo.get_active_subscribers.assert_called()
 
 

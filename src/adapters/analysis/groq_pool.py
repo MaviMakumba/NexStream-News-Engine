@@ -17,12 +17,14 @@ karar/config gerekmez.
 import logging
 import threading
 import time
-from src.domain.ports.analysis_port import AnalysisPort, AnalysisError
-from src.adapters.analysis.common import neutral_result
+from typing import Callable, List, Optional, TypeVar
+from src.domain.ports.analysis_port import AnalysisPort, AnalysisError, neutral_analysis
 from src.adapters.analysis.groq_analyzer import GroqAnalyzer, GroqRateLimited
-from src.adapters.analysis.token_budget import RollingTokenBudget
+from src.adapters.analysis.token_budget import RollingBudget
 
 logger = logging.getLogger(__name__)
+
+T = TypeVar("T")
 
 _budget_lock = threading.Lock()
 _remaining_tokens: dict[str, int] = {}  # model adı -> son bilinen kalan TPM
@@ -68,7 +70,8 @@ class PooledGroqAnalyzer(AnalysisPort):
         self,
         models: list[str],
         overflow_models: list[str] | None = None,
-        overflow_budget: RollingTokenBudget | None = None,
+        overflow_budget: RollingBudget | None = None,
+        overflow_request_budget: RollingBudget | None = None,
         clock=time.monotonic,
         sleep=time.sleep,
     ):
@@ -77,26 +80,34 @@ class PooledGroqAnalyzer(AnalysisPort):
         # Bütçe, taşma modelinin RAG gibi başka tüketicilerle paylaşılan kotasında
         # worker'ın payını sınırlar; dolunca model devre dışı kalır.
         self._overflow_budget = overflow_budget
+        self._overflow_request_budget = overflow_request_budget
         self._analyzers: dict[str, GroqAnalyzer] = {
             m: GroqAnalyzer(
                 model=m,
                 wait_on_rate_limit=False,
-                on_usage=overflow_budget.record if overflow_budget and m in self._overflow else None,
+                on_usage=self._record_overflow_usage if m in self._overflow else None,
             )
             for m in self._primary + self._overflow
         }
         self._clock = clock
         self._sleep = sleep
 
+    def _record_overflow_usage(self, tokens: int) -> None:
+        if self._overflow_budget:
+            self._overflow_budget.record(tokens)
+        if self._overflow_request_budget:
+            self._overflow_request_budget.record(1)
+
     def analyze_text(self, text: str) -> dict:
         try:
             return self.analyze_or_raise(text)
         except AnalysisError:
-            return neutral_result(text)
+            return neutral_analysis(text)
 
     def _usable_tiers(self) -> list[list[str]]:
-        """Birincil katman, ardından bütçesi dolmamışsa taşma katmanı."""
-        overflow_open = self._overflow_budget is None or self._overflow_budget.has_room()
+        """Birincil katman, ardından bütçeleri dolmamışsa taşma katmanı."""
+        budgets = (self._overflow_budget, self._overflow_request_budget)
+        overflow_open = all(b is None or b.has_room() for b in budgets)
         return [self._primary, self._overflow if overflow_open else []]
 
     def _available_in_first_open_tier(self, now: float) -> list[str]:
@@ -109,6 +120,13 @@ class PooledGroqAnalyzer(AnalysisPort):
         return []
 
     def analyze_or_raise(self, text: str) -> dict:
+        return self._with_available_model(lambda analyzer: analyzer.analyze_or_raise(text))
+
+    def analyze_batch_or_raise(self, texts: List[str]) -> List[Optional[dict]]:
+        return self._with_available_model(lambda analyzer: analyzer.analyze_batch_or_raise(texts))
+
+    def _with_available_model(self, call: Callable[[GroqAnalyzer], T]) -> T:
+        """`call`ı soğumada olmayan en rahat modelle çalıştırır; 429'da sıradakine geçer."""
         models = list(self._analyzers)
         for _ in range(len(models) * self._MAX_ATTEMPTS_PER_MODEL):
             now = self._clock()
@@ -124,7 +142,7 @@ class PooledGroqAnalyzer(AnalysisPort):
                 continue
             model = pick_least_loaded(available)
             try:
-                return self._analyzers[model].analyze_or_raise(text)
+                return call(self._analyzers[model])
             except GroqRateLimited as e:
                 with _budget_lock:
                     _cooldown_until[model] = self._clock() + e.retry_after

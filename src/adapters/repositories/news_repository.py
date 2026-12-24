@@ -109,6 +109,8 @@ class NewsRepository(NewsRepositoryPort):
             orm_obj.entities = article.entities
             orm_obj.topic = article.topic
             orm_obj.quality_score = article.quality_score
+            orm_obj.credibility_score = article.credibility_score
+            orm_obj.corroboration_count = article.corroboration_count
             self.db.commit()
             return True
         except Exception as e:

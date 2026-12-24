@@ -2,10 +2,11 @@
 
 Port'ları birbirine bağlar, iş akışlarını yürütür; HTTP/DB/LLM detayı bilmez:
 
-    scrape akışı   : update_news_from_source → analiz → skorlama → kaydet → indexle
+    scrape akışı   : update_news_from_source → kaydet → indexle (LLM beklemez)
+    analiz akışı   : analyze_pending → toplu LLM → skorlama → güncelle → bildirim
     arama          : hybrid_search (ChromaDB semantik + PostgreSQL keyword birleşimi)
     keşif          : get_trending (entity agregasyonu), get_related (entity overlap)
-    bakım          : reanalyze_missed/reanalyze_all (eksik analizleri tamamlar),
+    bakım          : reanalyze_all (bekleyen analizden bir parti),
                      reindex_all (ChromaDB'yi sıfırdan doldurur)
 
 Hata felsefesi: tekil haber/adapter hatası akışı durdurmaz — logla, atla, devam et.
@@ -18,7 +19,7 @@ import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from src.domain.ports.news_repository_port import NewsRepositoryPort
-from src.domain.ports.analysis_port import AnalysisPort
+from src.domain.ports.analysis_port import AnalysisError, AnalysisPort, neutral_analysis
 from src.domain.ports.scraper_port import NewsScraperPort
 from src.domain.models.article import Article
 from src.domain.news_cursor import effective_date
@@ -43,6 +44,9 @@ if TYPE_CHECKING:
     from src.domain.ports.question_answering_port import QuestionAnsweringPort
 
 logger = logging.getLogger(__name__)
+
+# LLM çalışırken aynı haber bu kadar partide çözülemezse nötr sonuçla kapatılır.
+_MAX_ANALYSIS_ATTEMPTS = 3
 
 # Hybrid search alan ağırlıkları: başlık eşleşmesi içerik eşleşmesinden değerlidir.
 _FIELD_WEIGHTS = {"title": 0.9, "summary": 0.7, "content": 0.5}
@@ -150,7 +154,7 @@ class NewsService:
     def _apply_analysis(article: Article, result: dict) -> None:
         """LLM analiz sonucunu (sentiment + NER + topic) makaleye işler.
 
-        Scrape, reanalyze_missed ve reanalyze_all aynı eşlemeyi paylaşır —
+        Tekil ve toplu analiz aynı eşlemeyi paylaşır —
         yeni bir analiz alanı eklendiğinde sadece burası değişir.
         """
         article.summary = result["summary"]
@@ -181,18 +185,16 @@ class NewsService:
 
     async def update_news_from_source(self, scraper: NewsScraperPort, max_new_articles: Optional[int] = None,
                                       daily_cap: Optional[int] = None):
-        """Tek kaynağı uçtan uca işler: çek → analiz et → skorla → kaydet → indexle.
+        """Tek kaynağı alır: çek → tekilleştir → kaydet → indexle. LLM BEKLEMEZ.
 
-        Groq rate limit'ini korumak için analizler sıralı ve 2sn aralıklı çalışır;
-        ChromaDB/alert hataları kaydı engellemez (PostgreSQL tek doğruluk kaynağı).
+        Haber analizsiz (`entities=None`) yayına girer; duygu/özet/konu alanlarını
+        `analyze_pending` arkadan toplu doldurur. Eskiden analiz bu döngünün
+        içindeydi: Groq kotası dolunca (24 Ara 2026: model başına 100 istek/gün)
+        her haber ~14 dk bekletiyor, tüm kaynakların akışını durduruyordu.
+        ChromaDB hataları kaydı engellemez (PostgreSQL tek doğruluk kaynağı).
 
-        max_new_articles: bu çalıştırmada en fazla kaç YENİ haber analiz edilsin
-        (None = sınırsız, eski davranış). Groq rate limit'e takılınca tek bir
-        yoğun kaynağın TÜM yeni haberlerini bitirmeden worker sıradaki kaynağa
-        geçemiyordu — bir kaynak diğer 16'sını saatlerce aç bırakabiliyordu.
-        Limit dolarsa kalan haberler bu turda kaydedilmez, bulk_exists onları
-        hâlâ "yeni" göreceği için bir sonraki taramada (scheduler 10dk'da bir
-        tetikler) işlenmeye devam eder.
+        max_new_articles: bu turda en fazla kaç YENİ haber alınsın (None =
+        sınırsız). Kalanlar kaydedilmediği için sonraki taramada yine "yeni"dir.
 
         Tazelik önceliği (S2): analiz sırası EN YENİ yayın tarihinden başlar,
         `max_article_age_hours`'tan eski haber hiç analiz edilmez (bkz.
@@ -213,14 +215,10 @@ class NewsService:
             new_articles, now=now, max_age_hours=settings.max_article_age_hours,
             daily_budget_left=budget_left, per_run_limit=max_new_articles,
         )
-        logger.info("%s: %d/%d yeni haber analiz edilecek", scraper.__class__.__name__, len(new_articles), len(articles))
+        logger.info("%s: %d/%d yeni haber alınacak", scraper.__class__.__name__, len(new_articles), len(articles))
 
         saved_count = 0
-        loop = asyncio.get_running_loop()
-        for i, article in enumerate(new_articles):
-            if i > 0:
-                await asyncio.sleep(settings.groq_request_interval_seconds)  # Groq TPM limitini aşmamak için throttle
-
+        for article in new_articles:
             neighbor_id = None
             if self.search_repository:
                 try:
@@ -228,13 +226,8 @@ class NewsService:
                 except Exception as e:
                     logger.warning("Dedup kontrolü başarısız, devam ediliyor: %s", e)
 
-            copied = False
             if neighbor_id is not None:
-                copied = self._copy_analysis_from(article, neighbor_id)
-
-            if not copied:
-                result = await loop.run_in_executor(None, self.analyzer.analyze_text, article.content)
-                self._apply_analysis(article, result)
+                self._copy_analysis_from(article, neighbor_id)
 
             try:
                 self._enrich_metadata(article)
@@ -245,21 +238,31 @@ class NewsService:
             if saved:
                 saved_count += 1
                 articles_processed_total.labels(source=article.source, status="saved").inc()
-                articles_by_topic_total.labels(source=article.source, topic=article.topic or "Other").inc()
-                if self.search_repository and article.id:
-                    try:
-                        self.search_repository.index_article(article)
-                    except Exception as e:
-                        logger.error("ChromaDB index hatası (PostgreSQL etkilenmedi): %s", e)
-                if self.subscriber_repository and self.email_port:
-                    try:
-                        self._send_keyword_alerts(article)
-                    except Exception as e:
-                        logger.warning("Keyword alert hatası: %s", e)
+                self._index(article)
+                if article.entities is not None:
+                    self._on_analyzed(article)
             else:
                 articles_processed_total.labels(source=article.source, status="duplicate").inc()
 
         logger.info("Güncelleme bitti: %d/%d haber kaydedildi", saved_count, len(new_articles))
+
+    def _index(self, article: Article) -> None:
+        if not self.search_repository or not article.id:
+            return
+        try:
+            self.search_repository.index_article(article)
+        except Exception as e:
+            logger.error("ChromaDB index hatası (PostgreSQL etkilenmedi): %s", e)
+
+    def _on_analyzed(self, article: Article) -> None:
+        """Analizi tamamlanan haber için BİR KEZ çalışır: konu metriği + anlık bildirimler.
+        Bildirim analizden sonra gider ki özet dolu olsun ve özetteki kelimeler de eşleşsin."""
+        articles_by_topic_total.labels(source=article.source, topic=article.topic or "Other").inc()
+        if self.subscriber_repository and self.email_port:
+            try:
+                self._send_keyword_alerts(article)
+            except Exception as e:
+                logger.warning("Keyword alert hatası: %s", e)
 
     def _daily_budget_left(self, articles: List[Article], daily_cap: Optional[int], now: datetime) -> Optional[int]:
         """Kaynağın bugünkü kalan analiz bütçesi; tavan yoksa (ya da feed boşsa) None = sınırsız."""
@@ -1230,65 +1233,59 @@ class NewsService:
     ) -> List[Article]:
         return self.repository.get_articles_for_export(limit, source, sentiment, topic, min_quality, date_from, date_to)
 
-    def reanalyze_missed(self, limit: int = 5) -> int:
-        """Entity'si NULL kalmış haberleri tamamlar — worker her çevrim sonunda çağırır.
+    def analyze_pending(self, limit: int, failures: Optional[Counter] = None) -> int:
+        """Analiz bekleyen en yeni `limit` haberi TEK toplu LLM çağrısıyla tamamlar.
 
-        1 Eyl 2026: bu döngü hiç throttle'sızdı (0sn boşlukla art arda Groq
-        çağrısı) — update_news_from_source'un makale-arası beklemesiyle AYNI
-        aralığı paylaşmıyordu, Groq'un TPM kovasını (leaky bucket) anlık
-        boşaltan 3 burst kaynağından biriydi (bkz. CLAUDE.md roadmap #25).
-        """
+        Dönüş: tamamlanan haber sayısı. LLM'e ulaşılamıyorsa 0 döner ve haberler
+        beklemede kalır (nötr değer YAZILMAZ, kota açılınca gerçek analiz gelir).
+        `failures`: haber id → başarısız deneme; LLM çalışırken aynı haber
+        `_MAX_ANALYSIS_ATTEMPTS` kez çözülemezse nötr sonuçla kapatılır ki tek
+        bozuk haber kuyruğun başını sonsuza dek tutmasın."""
         articles = self.repository.get_unanalyzed_articles(limit)
-        updated = 0
-        for i, article in enumerate(articles):
-            if i > 0:
-                time.sleep(settings.groq_request_interval_seconds)
-            try:
-                result = self.analyzer.analyze_text(article.content)
-                self._apply_analysis(article, result)
-                article.quality_score = compute_quality_score(article)
-                if self.repository.update_article_analysis(article):
-                    updated += 1
-                    if self.search_repository and article.id:
-                        try:
-                            self.search_repository.index_article(article)
-                        except Exception:
-                            pass
-            except Exception as e:
-                logger.warning("Reanalyze missed hatası (id=%s): %s", article.id, e)
-        if updated:
-            logger.info("Reanalyze missed: %d/%d haber güncellendi", updated, len(articles))
-        return updated
+        if not articles:
+            return 0
+        failures = Counter() if failures is None else failures
+        try:
+            results = self.analyzer.analyze_batch_or_raise([a.content for a in articles])
+        except AnalysisError as e:
+            logger.warning("Toplu analiz ertelendi (%d haber bekliyor): %s", len(articles), e)
+            return 0
+
+        completed = 0
+        for article, result in zip(articles, results):
+            if result is None:
+                failures[article.id] += 1
+                if failures[article.id] < _MAX_ANALYSIS_ATTEMPTS:
+                    continue
+                logger.warning("Haber %d denemede analiz edilemedi, nötr kapatılıyor (id=%s)",
+                               _MAX_ANALYSIS_ATTEMPTS, article.id)
+                result = neutral_analysis(article.content)
+            failures.pop(article.id, None)
+            if self._complete_analysis(article, result):
+                completed += 1
+        logger.info("Toplu analiz: %d/%d haber tamamlandı", completed, len(articles))
+        return completed
+
+    def _complete_analysis(self, article: Article, result: dict) -> bool:
+        self._apply_analysis(article, result)
+        try:
+            self._enrich_metadata(article)
+        except Exception as e:
+            logger.warning("Metadata zenginleştirme başarısız, devam ediliyor: %s", e)
+        if not self.repository.update_article_analysis(article):
+            return False
+        self._index(article)
+        self._on_analyzed(article)
+        return True
 
     def reanalyze_all(self) -> dict:
-        """Analizi eksik TÜM haberleri toplu işler (POST /news/reanalyze).
+        """Analiz bekleyen haberlerden bir partiyi hemen işler (POST /news/reanalyze).
 
-        Entity'si zaten dolu olanlar atlanır — Groq kotası boşa harcanmaz.
-        """
-        articles = self.repository.get_all_articles()
-        updated, failed, skipped = 0, 0, 0
-        for article in articles:
-            if article.entities is not None:
-                skipped += 1
-                continue
-            try:
-                result = self.analyzer.analyze_text(article.content)
-                self._apply_analysis(article, result)
-                article.quality_score = compute_quality_score(article)
-
-                if self.repository.update_article_analysis(article):
-                    updated += 1
-                    if self.search_repository and article.id:
-                        try:
-                            self.search_repository.index_article(article)
-                        except Exception:
-                            pass
-                else:
-                    failed += 1
-            except Exception as e:
-                logger.error("Reanalyze hatası (id=%s): %s", article.id, e)
-                failed += 1
-        return {"total": len(articles), "updated": updated, "skipped": skipped, "failed": failed}
+        Kalanları worker kendi hızında tamamlar — HTTP isteği içinde tüm birikimi
+        işlemek hem zaman aşımına uğrar hem günlük istek kotasını bitirirdi."""
+        pending = len(self.repository.get_unanalyzed_articles(settings.analysis_batch_size))
+        updated = self.analyze_pending(settings.analysis_batch_size)
+        return {"total": pending, "updated": updated, "skipped": 0, "failed": pending - updated}
 
     def reindex_all(self) -> dict:
         """Tüm haberleri ChromaDB'ye yeniden indexler (volume sıfırlandığında)."""
