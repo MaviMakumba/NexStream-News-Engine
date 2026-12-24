@@ -29,7 +29,10 @@ def decode_cursor(raw: str) -> Cursor:
     if not sep:
         raise ValueError("invalid cursor")
     micros = int(micros_s)
-    dt = datetime.fromtimestamp(micros // 1_000_000, tz=timezone.utc).replace(microsecond=micros % 1_000_000)
+    try:
+        dt = datetime.fromtimestamp(micros // 1_000_000, tz=timezone.utc).replace(microsecond=micros % 1_000_000)
+    except (OverflowError, OSError) as e:
+        raise ValueError("invalid cursor") from e
     return dt, int(id_s)
 
 

@@ -23,11 +23,11 @@ router = APIRouter(prefix="/contact", tags=["Contact"])
 
 
 class ContactRequest(BaseModel):
-    name: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=255)
     email: EmailStr
     category: Literal["general", "takedown"] = "general"
     message: str = Field(..., min_length=1, max_length=5000)
-    language: str = "TR"
+    language: str = Field("TR", max_length=8)
 
 
 @router.post("/")

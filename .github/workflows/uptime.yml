@@ -6,7 +6,11 @@ name: Uptime
 # NOT: GitHub, public repoda 60 gün commit olmazsa zamanlanmış işleri durdurur.
 on:
   schedule:
-    - cron: '17,47 * * * *'
+    - cron: '7,37 * * * *'
+  workflow_run:   # zamanlayıcı gecikse de her deploy sonrası denetlensin
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

@@ -20,6 +20,12 @@ Yeniler üstte, madde başına bir iki satır. Ayrıntılı eski günlük: [arsi
 - Mail linkleri localhost'a gidiyordu, düzeldi. Geçici hatada oturum kapanması, filtre yarışı, boş/hata mesajları, 404 sayfası, Geri tuşu, çift tıklama, 20 mesajlık sohbet sınırı, piyasa yüzdesi.
 - 10 temada kontrast; klavye, tema ve davranış testleri CI'da.
 
+**Tarama sonrası kalanlar**
+- Anlık uyarı, plan düşünce ya da hesap kapanınca kesilir; bildirim metni abonenin dilinde.
+- Eski haberde "N kaynak" rozeti ile panel aynı sayıyı gösterir; "İran" araması iki kelimeye bölünmez.
+- Mail bağlantısı token'ları DB'de hash'li; CSV'de formül çalışmaz; IPv6 ziyaretçi ağ başına sayılır; giriş sonrası dış siteye yönlendirme ve bildirim adresi süzgeci sıkılaştırıldı.
+- Kolona sığmayan girdi 500 yerine 400; admin kullanıcı listesi 100 kişiden sonrasını da yükler.
+
 **Kod**
 - `hybrid_search` ve `answer_question` küçük adımlara bölündü (karmaşıklık 41 → 15 altı); eski ve yeni sürüm 14.500 sonuçta birebir aynı.
 

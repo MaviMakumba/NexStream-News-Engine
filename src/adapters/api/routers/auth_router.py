@@ -21,6 +21,7 @@ from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Header, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field
 from email_validator import validate_email, EmailNotValidError
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from src.infrastructure.config.database import get_db
@@ -211,7 +212,11 @@ def register(request: Request, req: RegisterRequest, response: Response, db: Ses
         name=req.name,
         tier=UserTier.FREE,
     )
-    saved = repo.create_user(user)
+    try:
+        saved = repo.create_user(user)
+    except IntegrityError:  # aynı e-postayla eşzamanlı ikinci istek
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Email already registered") from None
     token = _open_session(repo, saved.id)
     _set_session_cookie(response, token)
     _send_verification_email(repo, saved, req.language)

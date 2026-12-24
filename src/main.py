@@ -19,6 +19,8 @@ import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
 from slowapi.errors import RateLimitExceeded
 from slowapi import _rate_limit_exceeded_handler
 from prometheus_fastapi_instrumentator import Instrumentator
@@ -256,6 +258,15 @@ async def _http_exception_handler(request: Request, exc: HTTPException):
 
 app.add_exception_handler(RateLimitExceeded, _rate_limit_handler)
 app.add_exception_handler(HTTPException, _http_exception_handler)
+
+
+async def _data_error_handler(request: Request, exc: DataError):
+    """Kolona sığmayan değer (çok uzun metin, aralık dışı id) sunucu hatası değil, geçersiz girdidir."""
+    log.warning("Geçersiz girdi: %s %s (%s)", request.method, app_path(request), type(exc.orig).__name__)
+    return JSONResponse({"detail": "Invalid input"}, status_code=400)
+
+
+app.add_exception_handler(DataError, _data_error_handler)
 # request_id: nginx'in X-Request-ID'si (yoksa üretilir) → ContextVar → JSON log +
 # security_events + yanıt header'ı. Middleware'ler ters sırada sarar; bu en
 # dışta olmalı ki CORS dahil her şey request_id'li çalışsın (13 Eyl 2026).

@@ -25,6 +25,7 @@ export type LiveStatus = "connecting" | "live" | "disconnected" | "locked";
 
 const MAX_ITEMS = 8;
 const RECONNECT_DELAY_MS = 4000;
+const MAX_RECONNECT_DELAY_MS = 60_000;
 const POLICY_VIOLATION_CLOSE_CODE = 1008;
 
 /** @param enabled Pro+ olmayan kullanıcılar için false geçilip bağlantı hiç denenmemeli. */
@@ -41,6 +42,12 @@ export function useLiveFeed(enabled: boolean = true) {
       return;
     }
     unmountedRef.current = false;
+    let failures = 0;
+
+    // Sunucu doluyken (1013) tüm sekmeler 4 sn'de bir yüklenmesin: bekleme her denemede ikiye katlanır.
+    function reconnectLater() {
+      timerRef.current = setTimeout(connect, Math.min(RECONNECT_DELAY_MS * 2 ** failures++, MAX_RECONNECT_DELAY_MS));
+    }
 
     function connect() {
       if (unmountedRef.current) return;
@@ -60,7 +67,7 @@ export function useLiveFeed(enabled: boolean = true) {
         ws = new WebSocket(wsUrl);
       } catch {
         setStatus("disconnected");
-        timerRef.current = setTimeout(connect, RECONNECT_DELAY_MS);
+        reconnectLater();
         return;
       }
       wsRef.current = ws;
@@ -68,6 +75,7 @@ export function useLiveFeed(enabled: boolean = true) {
       ws.onopen = () => setStatus("live");
 
       ws.onmessage = (event) => {
+        failures = 0;
         try {
           const msg = JSON.parse(event.data);
           if (msg.type === "article" && msg.data) {
@@ -88,7 +96,7 @@ export function useLiveFeed(enabled: boolean = true) {
           return;
         }
         setStatus("disconnected");
-        timerRef.current = setTimeout(connect, RECONNECT_DELAY_MS);
+        reconnectLater();
       };
 
       ws.onerror = () => ws.close();

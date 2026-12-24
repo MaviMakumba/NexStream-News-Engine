@@ -8,6 +8,7 @@ geçici hata (429/5xx/ağ) loglanır ama abonelik SİLİNMEZ.
 import json
 import logging
 
+import requests
 from pywebpush import webpush, WebPushException
 
 from src.domain.models.push_subscription import PushSubscription
@@ -25,6 +26,14 @@ _PUSH_TTL_SECONDS = 3600
 _PUSH_TIMEOUT_SECONDS = 10
 
 
+class _NoRedirectSession(requests.Session):
+    """Beyaz listedeki bir adres yönlendirmeyle iç ağa götüremesin."""
+
+    def request(self, method, url, **kwargs):
+        kwargs["allow_redirects"] = False
+        return super().request(method, url, **kwargs)
+
+
 class PyWebPushAdapter(WebPushPort):
     def send(self, subscription: PushSubscription, title: str, body: str, url: str) -> bool:
         if not is_allowed_push_endpoint(subscription.endpoint):
@@ -40,6 +49,7 @@ class PyWebPushAdapter(WebPushPort):
                 vapid_claims={"sub": settings.vapid_subject},
                 ttl=_PUSH_TTL_SECONDS,
                 timeout=_PUSH_TIMEOUT_SECONDS,
+                requests_session=_NoRedirectSession(),
             )
             return True
         except WebPushException as e:

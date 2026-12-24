@@ -2,10 +2,12 @@
 
 import logging
 from typing import List, Optional
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from src.domain.models.subscriber import Subscriber
+from src.domain.models.user import UserRole, UserTier, effective_tier, tier_at_least
 from src.domain.ports.subscriber_port import SubscriberRepositoryPort
-from src.adapters.repositories.orm_models import SubscriberORM
+from src.adapters.repositories.orm_models import SubscriberORM, UserORM
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +61,19 @@ class SubscriberRepository(SubscriberRepositoryPort):
     def get_active_subscribers(self) -> List[Subscriber]:
         rows = self.db.query(SubscriberORM).filter(SubscriberORM.is_active == True).all()
         return [self._to_domain(r) for r in rows]
+
+    def get_instant_alert_subscribers(self) -> List[Subscriber]:
+        """Tier abone olurken denetlenir ama sonra düşebilir, hesap da kapatılabilir: gönderirken yeniden bakılır."""
+        rows = (
+            self.db.query(SubscriberORM, UserORM.tier, UserORM.role)
+            .join(UserORM, func.lower(UserORM.email) == func.lower(SubscriberORM.email))
+            .filter(SubscriberORM.is_active.is_(True), SubscriberORM.frequency == "instant", UserORM.is_active.is_(True))
+            .all()
+        )
+        return [
+            self._to_domain(sub) for sub, tier, role in rows
+            if tier_at_least(effective_tier(tier, role == UserRole.OWNER.value), UserTier.PRO)
+        ]
 
     def get_instant_subscribers_for_keyword(self, keyword: str) -> List[Subscriber]:
         kw_lower = keyword.lower()

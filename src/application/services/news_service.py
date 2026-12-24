@@ -574,7 +574,7 @@ class NewsService:
         kümesini büyütür. Coverage/relevans skoru için BUNU KULLANMA, bkz.
         `_canonical_terms` (18 Ağu 2026'da bulunan skor seyreltme bug'ı).
         """
-        tokens = [w for w in re.findall(r"\w+", query.lower()) if len(w) >= 2 and not is_question_word(w)]
+        tokens = [w for w in re.findall(r"\w+", NewsService._lower_tr_safe(query)) if len(w) >= 2 and not is_question_word(w)]
         seen: set = set(tokens)
         expanded = list(tokens)
         for t in tokens:
@@ -775,7 +775,8 @@ class NewsService:
         canlıda bulundu). Artık `get_story_cluster` bu listeyi semantik sonuçlarla
         BİRLEŞTİRİYOR — rozetin saydığı kaynaklar panelde HER ZAMAN görünür.
 
-        Kriter: >=2 ortak entity, farklı kaynak, son `hours` saat İÇİNDE — AMA
+        Kriter: >=2 ortak entity, farklı kaynak, haberin ±`hours` saati İÇİNDE (şimdiye göre
+        değil: yoksa rozeti "3 kaynak" diyen eski haberin paneli boşalıyordu) — AMA
         paylaşılan entity'lerden en az biri bu pencerede "ayırt edici" olmalı
         (bkz. `_distinguishing_entity_keys`). Aksi halde sadece "Türkiye" +
         "İstanbul" gibi neredeyse HER Türkçe haberde geçen iki jenerik lokasyonu
@@ -788,7 +789,7 @@ class NewsService:
         if len(target_keys) < 2:
             return []
 
-        candidates = self.repository.get_recent_articles_with_entities(hours)
+        candidates = self.repository.get_recent_articles_with_entities(hours, around=article.created_at)
         distinguishing_keys = self._distinguishing_entity_keys(article, candidates, target_keys)
         if not distinguishing_keys:
             # Hedefin TÜM entity'leri bu pencerede jenerikse (ör. sadece ülke/
@@ -924,7 +925,7 @@ class NewsService:
 
         verified_semantic = semantic
         if semantic and target:
-            candidates = self.repository.get_recent_articles_with_entities(48)
+            candidates = self.repository.get_recent_articles_with_entities(48, around=target.created_at)
             distinguishing = self._distinguishing_entity_keys(target, candidates)
             if distinguishing:
                 semantic_entities = {
@@ -1138,25 +1139,28 @@ class NewsService:
         — ayrı bir tetikleyici/keyword listesi yok (bkz. 2026-08-25 spec)."""
         if self.subscriber_repository is None or self.email_port is None:
             return
-        for sub in self.subscriber_repository.get_active_subscribers():
-            if sub.frequency != "instant" or not sub.keywords:
+        for sub in self.subscriber_repository.get_instant_alert_subscribers():
+            if not sub.keywords:
                 continue
             kw = matched_keyword(article, sub.keywords)
             if kw is None:
                 continue
             self.email_port.send_alert(sub.email, article, kw, sub.language)
-            self._send_push_alerts(sub.email, article, kw)
+            self._send_push_alerts(sub.email, article, kw, sub.language)
 
-    def _send_push_alerts(self, email: str, article: Article, keyword: str) -> None:
+    _PUSH_BODY = {"TR": "Takip ettiğin '{kw}' ile eşleşti", "EN": "Matches '{kw}', which you follow"}
+
+    def _send_push_alerts(self, email: str, article: Article, keyword: str, language: str = "TR") -> None:
         """Email'den AYRI, fail-open bir adım — push hatası email'i asla
         etkilemez, tek bir push subscription'ın hatası diğerlerini engellemez."""
         if self.push_repository is None or self.web_push is None:
             return
+        body = self._PUSH_BODY.get(language, self._PUSH_BODY["TR"]).format(kw=keyword)
         try:
             for push_sub in self.push_repository.get_by_email(email):
                 ok = self.web_push.send(
                     push_sub, title=article.title,
-                    body=f"Takip ettiğin '{keyword}' ile eşleşti", url=article.url,
+                    body=body, url=article.url,
                 )
                 if not ok:
                     self.push_repository.delete_by_endpoint(push_sub.endpoint)

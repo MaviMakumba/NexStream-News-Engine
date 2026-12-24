@@ -158,13 +158,14 @@ class NewsRepository(NewsRepositoryPort):
         )
         return [self._to_domain(row) for row in rows]
 
-    def get_recent_articles_with_entities(self, hours: int = 6) -> List[Article]:
-        cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
-        rows = (
-            self.db.query(NewsORM)
-            .filter(NewsORM.created_at >= cutoff, NewsORM.entities.isnot(None))
-            .all()
-        )
+    def get_recent_articles_with_entities(self, hours: int = 6, around: Optional[datetime] = None) -> List[Article]:
+        """Son `hours` saatin analizli haberleri; `around` verilirse o anın ±`hours` saati."""
+        window = timedelta(hours=hours)
+        q = self.db.query(NewsORM).filter(
+            NewsORM.created_at >= (around or datetime.now(timezone.utc)) - window, NewsORM.entities.isnot(None))
+        if around is not None:
+            q = q.filter(NewsORM.created_at <= around + window)
+        rows = q.all()
         return [self._to_domain(row) for row in rows]
 
     def get_article_by_id(self, article_id: int) -> Optional[Article]:
