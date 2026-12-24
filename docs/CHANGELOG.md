@@ -11,6 +11,7 @@ Yeniler üstte, madde başına bir iki satır. Ayrıntılı eski günlük: [arsi
 
 **Güvenlik ve izleme**
 - Şifre sıfırlama ve doğrulama maillerine alıcı başına saatlik sınır; anonim aramaya günlük yapay zeka bütçesi.
+- Mail linklerindeki token ve e-postalar loglara yazılmaz. Ölçüm (PostHog) çerezsiz çalışır ve sayfa açıldıktan sonra yüklenir.
 - Frontend imajından npm çıkarıldı (tarayıcının bulduğu açıklar onun paketlerindeydi), Node 24'e geçildi, uygulama container'larına `no-new-privileges`.
 - İzleme imajları sabit sürüme bağlandı. nginx ve yedek logları Loki'ye gider; analiz kuyruğu için ölçüm ve alarm.
 - PostHog'a giden adreslerden token'lar silinir. Belgelerdeki gerçek IP ve e-postalar maskelendi. Git geçmişi gitleaks ile tarandı: anahtar sızıntısı yok.
@@ -18,6 +19,9 @@ Yeniler üstte, madde başına bir iki satır. Ayrıntılı eski günlük: [arsi
 **Arayüz**
 - Mail linkleri localhost'a gidiyordu, düzeldi. Geçici hatada oturum kapanması, filtre yarışı, boş/hata mesajları, 404 sayfası, Geri tuşu, çift tıklama, 20 mesajlık sohbet sınırı, piyasa yüzdesi.
 - 10 temada kontrast; klavye, tema ve davranış testleri CI'da.
+
+**Kod**
+- `hybrid_search` ve `answer_question` küçük adımlara bölündü (karmaşıklık 41 → 15 altı); eski ve yeni sürüm 14.500 sonuçta birebir aynı.
 
 **Depo**
 - README ve CLAUDE.md kısaltıldı, eski planlar ve günlükler `docs/arsiv/` altına taşındı. Dependabot ayda bir, gruplu.

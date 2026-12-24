@@ -295,13 +295,15 @@ def test_reset_mails_stop_after_the_hourly_limit_with_the_same_answer(app_client
     with patch("src.adapters.api.routers.auth_router.UserRepository") as repo_cls, \
          patch("src.adapters.api.routers.auth_router.get_email_adapter") as adapter:
         repo_cls.return_value.get_by_email.return_value = user
-        answers = []
-        for sent in (0, 4):
-            repo_cls.return_value.count_recent_reset_tokens.return_value = sent
-            r = app_client.post("/auth/forgot-password", json={"email": user.email})
-            answers.append((r.status_code, r.json()))
-    assert answers[0] == answers[1]
-    assert adapter.return_value.send_password_reset.call_count == 1
+        answers = [app_client.post("/auth/forgot-password", json={"email": user.email}) for _ in range(6)]
+    assert {(r.status_code, r.text) for r in answers} == {(200, answers[0].text)}
+    assert adapter.return_value.send_password_reset.call_count == 4
+
+
+def test_mail_limit_follows_the_address_not_the_account():
+    from src.adapters.api.mail_quota import reserve_mail
+    assert [reserve_mail("verification", a) for a in ("a@x.com", "A@x.com ", "a@x.com", "a@x.com", "a@x.com")] == [True] * 4 + [False]
+    assert reserve_mail("verification", "b@x.com") and reserve_mail("reset", "a@x.com")
 
 
 def test_query_expansion_stops_at_its_budget_and_does_not_cache_the_refusal():

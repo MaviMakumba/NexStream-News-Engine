@@ -12,7 +12,6 @@ Port'ları birbirine bağlar, iş akışlarını yürütür; HTTP/DB/LLM detayı
 Hata felsefesi: tekil haber/adapter hatası akışı durdurmaz — logla, atla, devam et.
 """
 
-import asyncio
 import logging
 import re
 import time
@@ -297,176 +296,133 @@ class NewsService:
         bkz. spec "arama ilişkisel genişletme" (20 Ağu 2026).
         """
         candidate_size = min(max(n_results * _CANDIDATE_MULTIPLIER, _MIN_CANDIDATES), _MAX_CANDIDATES)
-        query_terms = self._tokenize(query)  # includes Turkish stems for better recall (SQL adayı)
-        relevance_terms = self._canonical_terms(query)  # coverage skoru için — bkz. docstring
         anchors = self._query_anchor_terms(query)
-        distinguishing_terms = anchors
+        expanded_terms = self._expanded_terms(query)
 
-        expanded_terms: List[str] = []
-        if self.query_expander:
-            try:
-                expanded_terms = self.query_expander.expand(query)
-            except Exception as e:
-                logger.warning("Sorgu genişletme başarısız, orijinal sorguyla devam: %s", e)
-
-        # Malformed result validation: expand() kötü veri (None, int, vb.) dönerse,
-        # list comprehension TypeError fırlatır. Fail-open prensibi: boş liste ile devam.
-        if not isinstance(expanded_terms, list):
-            expanded_terms = []
-
-        # Genişletilmiş terimler SQL aday havuzuna da girer — yoksa o makale
-        # DB'den hiç çekilmez, _keyword_relevance onu hiç göremez.
-        # Bir kez lowercase'le, hem SQL hem secondary_terms için kullan.
-        # `isinstance(t, str)` ELEMAN seviyesinde de şart: yukarıdaki kontrol
-        # sadece KONTEYNIRIN liste olduğunu doğrular. Eski/yabancı bir `qexp:`
-        # Redis anahtarı (bu özellikten önce yazılmış ya da ileride başka bir
-        # yazıcı tarafından yazılmış) liste içinde string olmayan bir eleman
-        # taşıyabilir; `.lower()` o zaman AttributeError fırlatır ve
-        # hybrid_search'ten kaçar ("hiçbir exception dışarı çıkmaz" kuralı).
-        expanded_terms_lower = [t.lower() for t in expanded_terms if isinstance(t, str) and t.strip()]
-
-        semantic_by_id: dict = {}
-        if self.search_repository:
-            try:
-                for r in self.search_repository.search(query, candidate_size, source, sentiment):
-                    semantic_by_id[r["id"]] = r
-            except Exception as e:
-                logger.error(f"Semantik arama hatası: {e}")
-
-        # Birincil ve ikincil terimler AYRI sorgularda çekilir. Tek bir OR'lu
-        # sorguda ortak `LIMIT candidate_size` + `created_at DESC` sıralaması
-        # yüzünden yaygın bir ikincil terim ("Fatih" aynı zamanda sık bir isim)
-        # havuzu taze ama SADECE-ikincil eşleşmelerle doldurup gerçek birincil
-        # eşleşmeleri hiç çekilemez hale getirebiliyordu — `_EXPANSION_WEIGHT`
-        # ağırlığı yalnızca havuzdakini sıralayabilir, SQL'in hiç döndürmediğini
-        # kurtaramaz. Sonuç: genişletme aramayı iyileştirmek yerine bozabiliyordu.
-        try:
-            keyword_articles = self.repository.keyword_search(
-                query, candidate_size, source, sentiment, terms=query_terms
-            )
-        except Exception as e:
-            logger.error(f"Keyword arama hatası: {e}")
-            keyword_articles = []
-
-        # İkincil sorgu SADECE genişletme varsa atılır (boşsa gereksiz bir DB
-        # turu olurdu). Ayrı try/except: iki sorgudan biri patlarsa diğerinin
-        # sonuçları yine de kullanılır — genişletme hatası asıl aramayı
-        # köreltmemeli, asıl aramanın hatası da genişletmeyi.
-        secondary_articles: List[Article] = []
-        if expanded_terms_lower:
-            secondary_size = max(
-                candidate_size // _SECONDARY_CANDIDATE_DIVISOR,
-                _MIN_CANDIDATES // _SECONDARY_CANDIDATE_DIVISOR,
-            )
-            try:
-                secondary_articles = self.repository.keyword_search(
-                    query, secondary_size, source, sentiment, terms=expanded_terms_lower
-                )
-            except Exception as e:
-                logger.error(f"Genişletilmiş keyword arama hatası: {e}")
-                secondary_articles = []
-
-        # Konu terimleri için AYRI sorgu: birincil OR sorgusu "gol/lig" gibi genel kelimelerle
-        # en yeni N satırı doldurup konuyu hiç içermeyen haberleri havuza sokabiliyordu
-        # (16 Eki 2026: Beşiktaş haberleri havuza girmiyordu). Sorgunun TAMAMI konu terimiyse
-        # birincil sorgu zaten bunu kapsar.
-        anchor_articles: List[Article] = []
-        if anchors and len(relevance_terms) > len(anchors):
-            try:
-                anchor_articles = self.repository.keyword_search(
-                    query, max(candidate_size // _SECONDARY_CANDIDATE_DIVISOR,
-                               _MIN_CANDIDATES // _SECONDARY_CANDIDATE_DIVISOR),
-                    source, sentiment, terms=anchors,
-                )
-            except Exception as e:
-                logger.error(f"Konu terimi keyword araması hatası: {e}")
-                anchor_articles = []
-
-        # Birleştirme — id çakışmasında BİRİNCİL liste kazanır (pratikte iki
-        # sorgu farklı terim kümeleri kullandığı için çakışma nadir).
-        # Repository'nin döndürdüğü liste MUTASYONA UĞRATILMAZ (yeni liste
-        # kurulur) — çağıranın nesnesine yan etki bırakmamak için.
-        seen_ids: set = {str(a.id) for a in keyword_articles}
-        merged_articles = list(keyword_articles)
-        for article in anchor_articles + secondary_articles:
-            if str(article.id) not in seen_ids:
-                seen_ids.add(str(article.id))
-                merged_articles.append(article)
-        keyword_articles = merged_articles
-
-        keyword_by_id: dict = {}
-        for article in keyword_articles:
-            relevance = self._keyword_relevance(article, relevance_terms, secondary_terms=expanded_terms_lower,
-                                                anchors=frozenset(anchors))
-            if relevance > 0:
-                keyword_by_id[str(article.id)] = (relevance, article)
-
+        semantic_by_id = self._semantic_hits(query, candidate_size, source, sentiment)
+        keyword_by_id = self._keyword_hits(query, candidate_size, source, sentiment, anchors, expanded_terms)
         candidate_ids = set(semantic_by_id) | set(keyword_by_id)
-        candidate_ids_int: List[int] = []
-        for cid in candidate_ids:
-            try:
-                candidate_ids_int.append(int(cid))
-            except (TypeError, ValueError):
-                continue
-        try:
-            fetched = self.repository.get_articles_by_ids(candidate_ids_int) if candidate_ids_int else []
-        except Exception as e:
-            logger.warning("Grounding/credibility için makale çekimi başarısız, nötr değerlerle devam: %s", e)
-            fetched = []
-        articles_by_id = {str(a.id): a for a in fetched}
+        articles_by_id = self._articles_for(candidate_ids)
 
-        combined = []
-        for article_id in candidate_ids:
-            sem_score = semantic_by_id[article_id]["score"] if article_id in semantic_by_id else 0.0
-            kw_score = keyword_by_id[article_id][0] if article_id in keyword_by_id else 0.0
-
-            base = max(sem_score, kw_score)
-            bonus = _DOUBLE_HIT_BONUS if (article_id in semantic_by_id and article_id in keyword_by_id) else 0.0
-
-            if article_id in semantic_by_id:
-                data = dict(semantic_by_id[article_id])
-                data.pop("published_at", None)
-            else:
-                article = keyword_by_id[article_id][1]
-                data = {
-                    "id": article_id,
-                    "title": article.title,
-                    "summary": article.summary or "",
-                    "source": article.source,
-                    "url": article.url,
-                }
-
-            # Postgres verisi (keyword eşleşmesi) her zaman güncel/gerçek — tarih için tercih edilir.
-            if article_id in keyword_by_id:
-                kw_article = keyword_by_id[article_id][1]
-                date_value = kw_article.published_at or kw_article.created_at
-            else:
-                date_value = semantic_by_id[article_id].get("published_at")
-
-            relevance = min(round(base + bonus, 4), 1.0)
-            recency = self._recency_factor(date_value)
-
-            matched_article = articles_by_id.get(article_id)
-            grounding = self._grounding_factor(distinguishing_terms, matched_article) if matched_article else 1.0
-            cred = matched_article.credibility_score if matched_article and matched_article.credibility_score is not None else 0.5
-            credibility_factor = 0.7 + 0.3 * cred
-
-            final = round(relevance * self._decay_factor(recency) * grounding * credibility_factor, 4)
-
-            data["score"] = final
-            data["created_at"] = date_value
-            data["_recency_factor"] = recency
-            data["trust_score"] = compute_trust_score(
-                matched_article.quality_score if matched_article else None,
-                matched_article.credibility_score if matched_article else None,
-                matched_article.corroboration_count if matched_article else 0,
-            )
-            combined.append(data)
-
-        # Aynı (skor, tazelik) çiftine sahip sonuçlar için ikincil anahtar yine
-        # tazelik — pratikte skor zaten decay ile ayrıştığından nadiren devreye girer.
+        combined = [
+            self._score_hit(cid, semantic_by_id.get(cid), keyword_by_id.get(cid), articles_by_id.get(cid), anchors)
+            for cid in candidate_ids
+        ]
+        # Eşit skorda daha taze olan önce gelir.
         combined.sort(key=lambda x: (x["score"], x["_recency_factor"]), reverse=True)
         return combined[:n_results]
+
+    def _expanded_terms(self, query: str) -> List[str]:
+        """LLM'in önerdiği ilişkili terimler (küçük harf). Fail-open: hata ya da bozuk
+        veri (liste değil, string olmayan eleman) aramayı durdurmaz."""
+        if not self.query_expander:
+            return []
+        try:
+            terms = self.query_expander.expand(query)
+        except Exception as e:
+            logger.warning("Sorgu genişletme başarısız, orijinal sorguyla devam: %s", e)
+            return []
+        if not isinstance(terms, list):
+            return []
+        return [t.lower() for t in terms if isinstance(t, str) and t.strip()]
+
+    def _semantic_hits(self, query: str, size: int, source: Optional[str], sentiment: Optional[str]) -> dict:
+        if not self.search_repository:
+            return {}
+        hits: dict = {}
+        try:
+            for r in self.search_repository.search(query, size, source, sentiment):
+                hits[r["id"]] = r
+        except Exception as e:
+            logger.error("Semantik arama hatası: %s", e)
+        return hits
+
+    def _keyword_pool(self, query: str, size: int, source: Optional[str], sentiment: Optional[str],
+                      terms: List[str], label: str) -> List[Article]:
+        try:
+            return self.repository.keyword_search(query, size, source, sentiment, terms=terms)
+        except Exception as e:
+            logger.error("%s araması hatası: %s", label, e)
+            return []
+
+    def _keyword_hits(self, query: str, size: int, source: Optional[str], sentiment: Optional[str],
+                      anchors: List[str], expanded_terms: List[str]) -> dict:
+        """id -> (alaka, makale). Üç terim grubu AYRI sorgulanır: tek OR sorgusunda ortak LIMIT,
+        yaygın bir kelimenin ("Fatih", "gol") taze ama alakasız haberleriyle havuzu doldurup
+        asıl eşleşmeleri dışarıda bırakıyordu."""
+        relevance_terms = self._canonical_terms(query)
+        side_size = max(size, _MIN_CANDIDATES) // _SECONDARY_CANDIDATE_DIVISOR
+
+        pool = list(self._keyword_pool(query, size, source, sentiment, self._tokenize(query), "Keyword"))
+        # Sorgunun tamamı konu terimiyse birincil sorgu bunu zaten kapsar.
+        if anchors and len(relevance_terms) > len(anchors):
+            pool += self._keyword_pool(query, side_size, source, sentiment, anchors, "Konu terimi")
+        if expanded_terms:
+            pool += self._keyword_pool(query, side_size, source, sentiment, expanded_terms, "Genişletilmiş keyword")
+
+        hits: dict = {}
+        for article in pool:
+            article_id = str(article.id)
+            if article_id in hits:
+                continue
+            relevance = self._keyword_relevance(article, relevance_terms, secondary_terms=expanded_terms,
+                                                anchors=frozenset(anchors))
+            if relevance > 0:
+                hits[article_id] = (relevance, article)
+        return hits
+
+    def _articles_for(self, candidate_ids: set) -> dict:
+        """Skorlamada kullanılan güncel makaleler; çekilemezse nötr değerlerle devam edilir."""
+        ids: List[int] = []
+        for cid in candidate_ids:
+            try:
+                ids.append(int(cid))
+            except (TypeError, ValueError):
+                continue
+        if not ids:
+            return {}
+        try:
+            return {str(a.id): a for a in self.repository.get_articles_by_ids(ids)}
+        except Exception as e:
+            logger.warning("Grounding/credibility için makale çekimi başarısız, nötr değerlerle devam: %s", e)
+            return {}
+
+    def _score_hit(self, article_id: str, semantic: Optional[dict], keyword: Optional[tuple],
+                   article: Optional[Article], anchors: List[str]) -> dict:
+        """Tek adayın son skoru: (en iyi alaka + çift eşleşme bonusu) × tazelik × konu × güvenilirlik."""
+        keyword_score, keyword_article = keyword or (0.0, None)
+        semantic_score = semantic["score"] if semantic else 0.0
+        bonus = _DOUBLE_HIT_BONUS if semantic and keyword else 0.0
+        relevance = min(round(max(semantic_score, keyword_score) + bonus, 4), 1.0)
+
+        if semantic:
+            data = dict(semantic)
+            date_value = data.pop("published_at", None)
+        else:
+            data = {
+                "id": article_id,
+                "title": keyword_article.title,
+                "summary": keyword_article.summary or "",
+                "source": keyword_article.source,
+                "url": keyword_article.url,
+            }
+        if keyword_article:  # Postgres tarihi vektör deposundakinden günceldir
+            date_value = keyword_article.published_at or keyword_article.created_at
+
+        recency = self._recency_factor(date_value)
+        grounding = self._grounding_factor(anchors, article) if article else 1.0
+        credibility = article.credibility_score if article and article.credibility_score is not None else 0.5
+
+        data["score"] = round(
+            relevance * self._decay_factor(recency) * grounding * (0.7 + 0.3 * credibility), 4)
+        data["created_at"] = date_value
+        data["_recency_factor"] = recency
+        data["trust_score"] = compute_trust_score(
+            article.quality_score if article else None,
+            article.credibility_score if article else None,
+            article.corroboration_count if article else 0,
+        )
+        return data
 
     @staticmethod
     def _decay_factor(recency: float) -> float:
@@ -1100,90 +1056,81 @@ class NewsService:
             if target is None:
                 return None
 
-        candidates = self._retrieval_candidates(question, target)
-        threshold = settings.rag_retrieval_threshold
-        passing = [c for c in candidates if c["score"] >= threshold]
-        if target is not None:
-            # Hedef eşikten muaf — kullanıcı zaten bu haberi soruyor, listenin
-            # başına eklenir (kanıt paketinde her zaman [1] o olur).
-            passing = [{"id": target.id, "source": target.source}] + \
-                [c for c in passing if c["id"] != target.id]
-
-        if not passing:
+        evidence = self._evidence_bundle(question, target)
+        if not evidence:
             return self._no_evidence_response(question, general_mode=target is None, ui_language=ui_language)
 
-        articles_by_id = {a.id: a for a in self.repository.get_articles_by_ids([c["id"] for c in passing])}
-        if target is not None:
-            articles_by_id[target.id] = target  # her ihtimale karşı en taze halini kullan
-
-        evidence_bundle = [articles_by_id[c["id"]] for c in passing if c["id"] in articles_by_id]
-        if not evidence_bundle:
-            return self._no_evidence_response(question, general_mode=target is None, ui_language=ui_language)
-
-        # Sorudaki özel isim(ler)i kanıt paketinde LİTERAL doğrula: "maç" gibi genel bir
-        # kelimeyi paylaşan ama ismi hiç geçirmeyen haberler LLM'i yanlış yönlendiriyordu
-        # (RAG #13). Arama skorundaki `_grounding_factor` cezası sert filtre değildi.
-        # Fail-open: hiçbir makale ismi içermiyorsa (ya da "isim" yanlış-pozitifse) paket
-        # aynen kalır. Habere özel modda hedef makale her zaman korunur.
-        terms = self._query_anchor_terms(question)
-        if terms:
-            grounded = [a for a in evidence_bundle
-                        if (target is not None and a.id == target.id) or self._grounding_factor(terms, a) == 1.0]
-            if grounded:
-                evidence_bundle = grounded
-
-        distinct_sources = {a.source for a in evidence_bundle if a.source}
+        distinct_sources = {a.source for a in evidence if a.source}
         corroboration_level = "multi_source" if len(distinct_sources) >= 2 else "single_source"
-
-        enriched = self._enrich_evidence(question, evidence_bundle)
-        evidence_dicts = [
-            {
-                "index": i + 1,
-                "title": a.title,
-                "source": a.source,
-                "sentiment_label": a.sentiment_label or "Neutral",
-                "corroboration_count": a.corroboration_count or 0,
-                "published_at": (a.published_at or a.created_at).strftime("%Y-%m-%d")
-                    if (a.published_at or a.created_at) else "",
-                # Eskiden kanıt paketi SADECE başlığı taşıyordu — elimizde zaten
-                # duran RSS teaser'ı (content) LLM'e hiç gösterilmiyordu,
-                # "başlıkta olmayan basit bir detay" bile cevaplanamıyordu
-                # (27 Ağu 2026 canlı bulgusu). `matched_keyword`'ün kullandığı
-                # content[:500] kırpma konvansiyonuyla tutarlı.
-                # Tam metin pasajı varsa o, yoksa RSS teaser'ı (content[:500] konvansiyonu).
-                "content": enriched.get(a.id) or (a.content or "")[:500],
-            }
-            for i, a in enumerate(evidence_bundle)
-        ]
-
+        evidence_dicts = self._evidence_for_prompt(question, evidence)
         result = self.qa_port.answer(
             question=question, sources=evidence_dicts, history=history,
             corroboration_level=corroboration_level,
         )
-
         if result["coverage"] == "none":
             return self._no_evidence_response(question, general_mode=target is None, ui_language=ui_language)
 
-        used = [i for i in result.get("used_sources", []) if isinstance(i, int) and 1 <= i <= len(evidence_bundle)]
-        sources = [
-            {"index": i, "title": evidence_bundle[i - 1].title,
-             "source": evidence_bundle[i - 1].source, "url": evidence_bundle[i - 1].url}
-            for i in used
-        ]
-        # Model kanıttaki bir ismi 1-2 harfle bozabiliyor (Osimhen -> "Osimren"): kanıttaki yazıma çevir.
-        answer, name_fixes = correct_names(
-            result["answer"], [f'{e["title"]} {e["content"]}' for e in evidence_dicts], question
-        )
-        for wrong, right in name_fixes:
-            rag_name_corrections_total.inc()
-            logger.info("RAG isim düzeltmesi: %r -> %r", wrong, right)
+        used = [i for i in result.get("used_sources", []) if isinstance(i, int) and 1 <= i <= len(evidence)]
         return {
-            "answer": answer,
+            "answer": self._with_corrected_names(result["answer"], evidence_dicts, question),
             "coverage": result["coverage"],
             "corroboration_level": corroboration_level,
-            "sources": sources,
+            "sources": [
+                {"index": i, "title": evidence[i - 1].title,
+                 "source": evidence[i - 1].source, "url": evidence[i - 1].url}
+                for i in used
+            ],
             "suggest_alert": False,
         }
+
+    def _evidence_bundle(self, question: str, target: Optional[Article]) -> List[Article]:
+        """Eşiği geçen haberler, en alakalı önce. Habere özel modda hedef eşikten muaftır ve hep [1]'dir."""
+        ids = [c["id"] for c in self._retrieval_candidates(question, target)
+               if c["score"] >= settings.rag_retrieval_threshold]
+        if target is not None:
+            ids = [target.id] + [i for i in ids if i != target.id]
+        if not ids:
+            return []
+
+        by_id = {a.id: a for a in self.repository.get_articles_by_ids(ids)}
+        if target is not None:
+            by_id[target.id] = target
+        bundle = [by_id[i] for i in ids if i in by_id]
+
+        # Sorudaki özel ismi hiç geçirmeyen haberler LLM'i yanlış yönlendiriyordu. Fail-open:
+        # hiçbiri geçirmiyorsa ("isim" yanlış bulunmuş olabilir) paket aynen kalır.
+        terms = self._query_anchor_terms(question)
+        if not terms:
+            return bundle
+        grounded = [a for a in bundle
+                    if (target is not None and a.id == target.id) or self._grounding_factor(terms, a) == 1.0]
+        return grounded or bundle
+
+    def _evidence_for_prompt(self, question: str, evidence: List[Article]) -> List[dict]:
+        enriched = self._enrich_evidence(question, evidence)
+        items = []
+        for index, article in enumerate(evidence, start=1):
+            date = article.published_at or article.created_at
+            items.append({
+                "index": index,
+                "title": article.title,
+                "source": article.source,
+                "sentiment_label": article.sentiment_label or "Neutral",
+                "corroboration_count": article.corroboration_count or 0,
+                "published_at": date.strftime("%Y-%m-%d") if date else "",
+                # Tam metin pasajı varsa o, yoksa RSS özeti.
+                "content": enriched.get(article.id) or (article.content or "")[:500],
+            })
+        return items
+
+    @staticmethod
+    def _with_corrected_names(answer: str, evidence: List[dict], question: str) -> str:
+        """Model kanıttaki bir ismi 1-2 harfle bozabiliyor: kanıttaki yazıma çevirir."""
+        answer, fixes = correct_names(answer, [f'{e["title"]} {e["content"]}' for e in evidence], question)
+        for wrong, right in fixes:
+            rag_name_corrections_total.inc()
+            logger.info("RAG isim düzeltmesi: %r -> %r", wrong, right)
+        return answer
 
     def _send_keyword_alerts(self, article: Article) -> None:
         """'instant' frekanslı abonelere keyword eşleşmesinde anında e-posta

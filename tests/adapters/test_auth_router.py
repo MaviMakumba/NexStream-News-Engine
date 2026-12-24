@@ -430,7 +430,6 @@ def test_forgot_password_existing_user_sends_email(client):
     with patch("src.adapters.api.routers.auth_router.UserRepository") as MockRepo, \
          patch("src.adapters.api.routers.auth_router.get_email_adapter") as mock_get_adapter:
         repo_instance = MagicMock()
-        repo_instance.count_recent_reset_tokens.return_value = 0
         repo_instance.get_by_email.return_value = _make_user()
         MockRepo.return_value = repo_instance
         mock_adapter = MagicMock()
@@ -618,7 +617,6 @@ def test_resend_verification_sends_email_when_unverified(client):
         MockUtilsRepo.return_value = utils_repo
 
         repo_instance = MagicMock()
-        repo_instance.count_recent_verification_tokens.return_value = 0
         MockRepo.return_value = repo_instance
         mock_adapter = MagicMock()
         mock_adapter.send_verification.return_value = True
