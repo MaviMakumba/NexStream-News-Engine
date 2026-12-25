@@ -23,12 +23,8 @@ class SearchRequest(BaseModel):
     sentiment: Optional[str] = Field(None, pattern="^(Positive|Negative|Neutral)$")
 
 
-# 31 Ağu 2026 (kullanıcı isteği): trust_score'un HANGİ bileşenden kaç puan
-# geldiğini gösterir — NewsCard'ın güven rozeti hover metninde her haber
-# için AYNI statik yüzdeler yerine gerçek sayıyı gösterebilmesi için. Tek
-# doğruluk kaynağı `domain/scoring/trust.py::trust_score_breakdown` —
-# frontend'in kendi kopyası (NewsCard.tsx) sadece MAX puanları (35/45/20)
-# formatlamak için tutuyor, hesabın kendisini değil.
+# trust_score'un HANGİ bileşenden kaç puan geldiğini gösterir (güven rozetinin hover
+# metni). Tek doğruluk kaynağı `domain/scoring/trust.py::trust_score_breakdown`.
 class TrustBreakdown(BaseModel):
     quality: int = 0
     credibility: int = 0
@@ -120,7 +116,7 @@ class StoryClusterResponse(BaseModel):
     sources: List[StorySource] = Field(default_factory=list)
 
 
-# v2.6 — RAG soru-cevap ("kanıta dayalı haber asistanı", roadmap #13).
+# Soru-cevap ("kanıta dayalı haber asistanı").
 class AskMessage(BaseModel):
     role: str = Field(..., pattern="^(user|assistant)$")
     content: str = Field(..., min_length=1, max_length=2000)
@@ -129,15 +125,10 @@ class AskMessage(BaseModel):
 class AskRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=500)
     article_id: Optional[int] = None
-    # history uzunluğu sınırlanır: kota/prompt-boyutu koruması, paylaşılan
-    # Groq kotasını (bkz. CLAUDE.md BİLİNEN NOTLAR) tek bir istekle şişirmeyi
-    # önler — SearchRequest.n_results'ın üst sınır deseniyle aynı disiplin.
+    # history sınırlıdır: tek bir istek paylaşılan Groq kotasını şişiremesin.
     history: List[AskMessage] = Field(default_factory=list, max_length=20)
-    # Opsiyonel, frontend'in kesin bildiği arayüz dili ("TR"/"EN") — SADECE
-    # kanıt-yok şablonunun dilini seçer (bkz. NewsService._no_evidence_response
-    # docstring'i, 27 Ağu 2026 canlı bug'ı: aksansız Türkçe soruda karakter
-    # sezgisi yanlış EN tahmin ediyordu). Tanınmayan/boş değer sessizce eski
-    # heuristiğe düşer, doğrulama hatası fırlatmaz.
+    # Arayüz dili ("TR"/"EN") — SADECE kanıt-yok şablonunun dilini seçer. Tanınmayan/boş
+    # değer karakter sezgisine düşer, doğrulama hatası fırlatmaz.
     language: Optional[str] = None
 
 

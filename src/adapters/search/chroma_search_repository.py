@@ -64,30 +64,9 @@ class ChromaSearchRepository:
             logger.error("ChromaDB index hatası: %s", e)
             return False
 
-    def is_near_duplicate(self, article: Article, threshold: float = 0.92) -> bool:
-        try:
-            if self.collection.count() == 0:
-                return False
-            text = self._article_embedding_text(article)
-            embedding = self.embedder.embed_text(text)
-            results = self.collection.query(
-                query_embeddings=[embedding],
-                n_results=1,
-            )
-            if not results["ids"][0]:
-                return False
-            distance = results["distances"][0][0]
-            similarity = 1 / (1 + distance)
-            return similarity >= threshold
-        except Exception as e:
-            logger.warning("Dedup sorgusu başarısız: %s", e)
-            return False
-
     def find_near_duplicate_source(self, article: Article, threshold: float = 0.92) -> Optional[int]:
-        """is_near_duplicate ile AYNI sorgu/eşik, ama eşleşirse komşunun id'sini
-        döner (None = near-duplicate değil). Groq analizinden ÖNCE çağrılabilsin
-        diye ayrı bir metod — update_news_from_source bu id ile komşunun zaten
-        var olan analizini kopyalar, Groq'a hiç gitmez (bkz. spec, 10 Eyl 2026)."""
+        """Neredeyse aynı haberin id'sini döner (yoksa None). Groq analizinden ÖNCE
+        çağrılır: eşleşme varsa komşunun analizi kopyalanır, Groq'a gidilmez."""
         try:
             if self.collection.count() == 0:
                 return None
@@ -113,7 +92,7 @@ class ChromaSearchRepository:
         nasıl anlatıyor" görünümü — rakip taraması, Ground News Blindspot'unun
         küçük ölçekli hali).
 
-        `is_near_duplicate`'in eşiği (0.92) kelimesi kelimesine aynı haberi
+        `find_near_duplicate_source`'un eşiği (0.92) kelimesi kelimesine aynı haberi
         yakalar; burada daha gevşek bir eşik farklı kaynakların AYNI OLAYI
         farklı kelimelerle anlattığı makaleleri de kapsar. Zaten indexlenmiş
         vektörü tekrar embed ETMEZ — `collection.get` ile saklı embedding'i
@@ -179,14 +158,8 @@ class ChromaSearchRepository:
         """Belirtilen ISO tarihinden eski vektörleri koleksiyondan kaldırır.
 
         Postgres'e dokunmaz — geri dönüşü `reindex_all()` ile mümkündür.
-
-        NEDEN `where={"published_at": {"$lt": ...}}` DEĞİL: ChromaDB `$lt`
-        operatörünü yalnızca int/float için kabul eder, ISO tarih string'i
-        verilince `ValueError` fırlatır. Eski kod bunu yapıyor, hata da
-        aşağıdaki `except`'te yutuluyordu — retention job'ı her gece sessizce
-        0 vektör siliyordu (29 Tem 2026'da gerçek ChromaDB'ye karşı yakalandı;
-        mock'lu test geçersiz `where`'i sorunsuz kabul ettiği için gizlenmişti).
-        Doğru yol: metadata taranır, eskiler Python'da seçilir, id ile silinir.
+        `where={"published_at": {"$lt": ...}}` KULLANILMAZ: ChromaDB `$lt`'yi yalnız sayı
+        için kabul eder, ISO tarihte ValueError atar. Metadata taranır, eskiler id ile silinir.
         """
         try:
             stale = self._collect_stale_ids(cutoff_iso)

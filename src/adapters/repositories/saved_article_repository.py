@@ -42,9 +42,6 @@ class SavedArticleRepository(SavedArticlePort):
         self.db.commit()
         return True
 
-    def is_saved(self, user_id: int, article_id: int) -> bool:
-        return self._get(user_id, article_id) is not None
-
     def list_saved_article_ids(self, user_id: int) -> List[int]:
         rows = (
             self.db.query(SavedArticleORM)
@@ -53,7 +50,3 @@ class SavedArticleRepository(SavedArticlePort):
             .all()
         )
         return [r.article_id for r in rows]
-
-    def delete_for_user(self, user_id: int) -> None:
-        self.db.query(SavedArticleORM).filter(SavedArticleORM.user_id == user_id).delete()
-        self.db.commit()

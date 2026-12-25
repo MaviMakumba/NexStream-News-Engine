@@ -75,19 +75,6 @@ class SubscriberRepository(SubscriberRepositoryPort):
             if tier_at_least(effective_tier(tier, role == UserRole.OWNER.value), UserTier.PRO)
         ]
 
-    def get_instant_subscribers_for_keyword(self, keyword: str) -> List[Subscriber]:
-        kw_lower = keyword.lower()
-        rows = (
-            self.db.query(SubscriberORM)
-            .filter(SubscriberORM.is_active == True, SubscriberORM.frequency == "instant")
-            .all()
-        )
-        return [
-            self._to_domain(r)
-            for r in rows
-            if any(kw_lower in k.lower() or k.lower() in kw_lower for k in (r.keywords or []))
-        ]
-
     def update_subscriber(self, subscriber: Subscriber) -> bool:
         orm = self.db.query(SubscriberORM).filter(SubscriberORM.id == subscriber.id).first()
         if not orm:

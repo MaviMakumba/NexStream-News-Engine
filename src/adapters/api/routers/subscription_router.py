@@ -1,22 +1,15 @@
 """Newsletter abonelik endpoint'leri (/subscriptions).
 
-Yetki modeli (12 Eylül 2026 güvenlik turu — önceden kayıt VE iptal tamamen
-kimliksizdi; canlıda üçüncü bir kişi site sahibinin adresine abonelik açıp
-bunu "zafiyet raporu" olarak mail attı):
+Yetki modeli:
 
     POST /              → X-API-Key VEYA e-postası body'dekiyle eşleşen ve
-                          e-postası DOĞRULANMIŞ oturum (owner doğrulamadan muaf,
-                          diğer doğrulama kapılarıyla tutarlı). Doğrulama şartı
-                          çift-onay (double opt-in) yerine geçer: kurbanın
-                          adresiyle hesap açıp günlük digest spam'i başlatmak
-                          mümkün olmasın.
+                          DOĞRULANMIŞ oturum (owner doğrulamadan muaf). Doğrulama
+                          şartı çift-onay yerine geçer: başkasının adresiyle hesap
+                          açıp digest spam'i başlatmak mümkün olmasın.
     DELETE /{email}     → X-API-Key VEYA e-postası eşleşen oturum.
     GET /unsubscribe    → mail linki: email + HMAC imzalı token
                           (bkz. adapters/api/subscription_tokens.py).
-    GET/PATCH /{email}  → X-API-Key (admin, değişmedi).
-
-Tek çağıran frontend hesap sayfası (kendi oturumu, kendi e-postası) — anonim
-bir abonelik formu hiç yoktu, public olması sadece bir ihmaldi.
+    GET/PATCH /{email}  → X-API-Key (admin).
 """
 
 import logging
@@ -119,9 +112,8 @@ def _assert_may_manage(email: str, x_api_key: Optional[str], user: Optional[User
 def _assert_instant_allowed(email: str, frequency: str, users: UserRepository) -> None:
     """Anlık (instant) keyword alert Pro+ özelliğidir.
 
-    Subscriber e-posta bazlı ve User hesabından bağımsız tasarlandığı için
-    (bkz. CLAUDE.md) yetki kontrolü aynı e-postayla kayıtlı bir User'ın
-    tier'ına bakarak yapılır — kayıtsız/Free e-postalar instant isteyemez.
+    Subscriber e-posta bazlıdır, User'dan bağımsız; yetki aynı e-postayla kayıtlı
+    User'ın tier'ından okunur — kayıtsız/Free e-postalar instant isteyemez.
     """
     if frequency != "instant":
         return

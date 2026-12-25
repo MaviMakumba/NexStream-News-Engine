@@ -1,11 +1,4 @@
-"""Bülten iptal linki imzası (12 Eylül 2026 güvenlik turu).
-
-`GET /subscriptions/unsubscribe?email=...` daha önce SADECE e-posta adresini
-alıyordu — adresi bilen herkes başkasını abonelikten çıkarabiliyordu (canlıda
-bir "güvenlik araştırmacısı" tarafından denenip mail ile ihbar edildi). Link
-artık e-postaya bağlı bir HMAC imzası taşıyor; imza sunucu secret'ı olmadan
-üretilemez, adres değişince geçersizleşir.
-"""
+"""Bülten iptal linki imzası: secret olmadan üretilemez, adres değişince geçersizleşir."""
 
 from src.adapters.api.subscription_tokens import make_unsubscribe_token, verify_unsubscribe_token
 

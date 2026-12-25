@@ -24,9 +24,6 @@ class SubscriberRepositoryPort(ABC):
         ...
 
     @abstractmethod
-    def get_instant_subscribers_for_keyword(self, keyword: str) -> List[Subscriber]: ...
-
-    @abstractmethod
     def update_subscriber(self, subscriber: Subscriber) -> bool: ...
 
     @abstractmethod

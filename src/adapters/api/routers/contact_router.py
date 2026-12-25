@@ -1,10 +1,7 @@
 """İletişim / telif itirazı formu (/contact) — public, kimlik doğrulama gerektirmez.
 
-Roadmap madde 9 (CLAUDE.md): "/privacy"+"/terms"te "bizimle iletişime geçin"
-deniyordu ama gerçek bir kanal yoktu. Buradaki tasarım bilinçli olarak
-kişisel e-postayı public'e sergilemiyor — mesaj Resend/SMTP üzerinden
-`CONTACT_RECIPIENT_EMAIL`'e iletiliyor, gönderenin adresi Reply-To header'ı
-olarak taşınıyor (sahibi doğrudan "yanıtla"ya basabilir).
+Sahibinin kişisel adresi hiçbir yerde gösterilmez: mesaj `CONTACT_RECIPIENT_EMAIL`'e
+iletilir, gönderenin adresi Reply-To olarak taşınır.
 """
 
 import logging
@@ -35,16 +32,10 @@ class ContactRequest(BaseModel):
 def submit_contact(request: Request, req: ContactRequest, db: Session = Depends(get_db)):
     """Mesajı hem DB'ye yazar hem `CONTACT_RECIPIENT_EMAIL`'e iletir.
 
-    DB yazma (roadmap madde 26, CLAUDE.md) e-posta denemesinden ÖNCE ve
-    KOŞULSUZ yapılır — kanal yapılandırılmamış olsa (503) ya da sağlayıcı
-    gönderimi başarısız olsa (502) bile mesaj `/admin/contact-messages`'tan
-    görülebilir kalır; e-posta spam'e düşse/gecikse bile kaybolmaz.
-
-    Yapılandırılmamışsa 503 (billing_router'ın "yapılandırılmazsa 503"
-    deseniyle aynı) — sessizce console'a düşüp mesajın kaybolması yerine.
-    Sağlayıcı gönderimi başarısız olursa 502 (billing_router'daki "Payment
-    provider error" ile aynı desen) — forgot-password'ün aksine burada bir
-    user-enumeration riski yok, göndereni sessizce oyalamanın faydası yok.
+    DB yazma e-posta denemesinden ÖNCE ve KOŞULSUZ yapılır: kanal yapılandırılmamış
+    (503) ya da gönderim başarısız (502) olsa bile mesaj `/admin/contact-messages`'ta
+    görünür. forgot-password'ün aksine burada hatayı göstermenin user-enumeration
+    riski yok.
     """
     db.add(ContactMessageORM(
         name=req.name,

@@ -1,8 +1,7 @@
-"""security_events tablosu erişimi (13 Eylül 2026).
+"""security_events tablosu erişimi.
 
-Yazma tek noktadan (`record`), okuma admin paneli için filtreli (`query`),
-silme retention job için (`delete_older_than`). Uzun alanlar burada kırpılır
-ki çağıran tarafların hiçbiri kolon sınırını düşünmek zorunda kalmasın.
+Yazma tek noktadan (`record`), okuma filtreli (`query`), silme retention job için
+(`delete_older_than`). Uzun alanlar burada kırpılır, çağıranlar kolon sınırını düşünmez.
 """
 
 from datetime import datetime
@@ -73,8 +72,3 @@ class SecurityEventRepository:
         removed = self.db.query(SecurityEventORM).filter(SecurityEventORM.created_at < cutoff).delete()
         self.db.commit()
         return removed
-
-    def _set_created_at(self, event_id: int, when: datetime) -> None:
-        """Test yardımcısı — retention/since senaryoları için zaman damgasını geri alır."""
-        self.db.query(SecurityEventORM).filter(SecurityEventORM.id == event_id).update({"created_at": when})
-        self.db.commit()

@@ -1,10 +1,5 @@
-"""CI'da build → GHCR → sunucuda pull hattının parçaları birbiriyle senkron kalmalı.
-
-7 Eki 2026: EC2'de `docker compose up --build` t3.small'ı kilitliyordu; imajlar artık
-CI'da build ediliyor. Bu testler, compose'daki imaj adları / workflow matrisi / deploy
-betiği arasında sessiz kopmayı (ör. yeni servis eklenip build matrisine unutulması
-→ deploy'da `pull` hatası) CI'da yakalar.
-"""
+"""CI'da build → GHCR → sunucuda pull hattının parçaları senkron kalmalı: compose'daki imaj
+adları, workflow matrisi ve deploy betiği."""
 import re
 import shutil
 import subprocess
@@ -90,8 +85,8 @@ def test_pr_check_builds_on_the_same_architecture_as_production():
 
 def test_jobs_that_need_a_server_are_skipped_when_none_is_configured():
     uptime = yaml.safe_load((ROOT / ".github/workflows/uptime.yml").read_text(encoding="utf-8"))
-    assert "vars.DEPLOY_HOST != ''" in _workflow()["jobs"]["deploy"]["if"]
-    assert "vars.DEPLOY_HOST != ''" in uptime["jobs"]["check"]["if"]
+    assert "vars.DEPLOY_ENABLED == 'true'" in _workflow()["jobs"]["deploy"]["if"]
+    assert "vars.DEPLOY_ENABLED == 'true'" in uptime["jobs"]["check"]["if"]
 
 
 def test_monitoring_never_uses_the_deploy_key():
@@ -102,9 +97,11 @@ def test_monitoring_never_uses_the_deploy_key():
     assert _workflow()["jobs"]["deploy"]["environment"] == "production"
 
 
-def test_ssh_host_key_is_pinned():
+def test_ssh_host_key_is_pinned_and_server_address_stays_out_of_public_logs():
+    """Actions logları herkese açık; repo değişkenleri orada maskelenmez, secret'lar maskelenir."""
     for name in ("tests.yml", "uptime.yml"):
         text = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
+        assert "vars.DEPLOY_HOST" not in text and "vars.DEPLOY_KNOWN_HOSTS" not in text, name
         assert "DEPLOY_KNOWN_HOSTS" in text, name
         assert "StrictHostKeyChecking=no" not in text, name
 

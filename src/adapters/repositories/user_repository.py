@@ -25,14 +25,10 @@ logger = logging.getLogger(__name__)
 
 
 def hash_api_key(api_key: str) -> str:
-    """Kullanıcı API anahtarının saklama biçimi (12 Eyl 2026 güvenlik turu).
+    """Kullanıcı API anahtarının saklama biçimi.
 
-    `users.api_key` düz metin tutuluyordu — DB sızıntısı/yedek dosyası tüm
-    anahtarları doğrudan kullanılabilir kılardı. Anahtar zaten rastgele 24 byte
-    (`secrets.token_urlsafe`), tahmin/sözlük saldırısı anlamsız; bu yüzden
-    bcrypt gibi yavaş bir hash gereksiz, SHA-256 yeterli ve String(64) kolona
-    tam sığar (64 hex). Eski düz-metin anahtarlar bu değişiklikle geçersizleşir,
-    kullanıcı hesap sayfasından yeniden üretir.
+    Anahtar zaten rastgele 24 byte'tır, sözlük saldırısı anlamsız: bcrypt gibi yavaş bir
+    hash gereksiz, SHA-256 yeterli ve String(64) kolona tam sığar.
     """
     return hashlib.sha256(api_key.encode()).hexdigest()
 

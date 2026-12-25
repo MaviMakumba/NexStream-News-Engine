@@ -1,11 +1,5 @@
-"""RFC 9116 security.txt regresyon testi (12 Eylül 2026 güvenlik turu).
-
-"Güvenlik araştırmacısı" maillerinin gelmesini engelleyemeyiz ama iki şeyi
-belirleyebiliriz: bulguların HANGİ kanaldan geleceğini ve ödül programı
-OLMADIĞINI. security.txt tarayıcı/araştırmacı araçlarının ilk baktığı yer;
-`Expires` alanı RFC'de zorunlu ve geçmiş bir tarih dosyayı geçersiz sayar —
-bu test tarihin sessizce dolmasını yakalar.
-"""
+"""RFC 9116 security.txt: `Expires` zorunludur ve geçmiş tarih dosyayı geçersiz kılar;
+bu test tarihin sessizce dolmasını yakalar."""
 
 from datetime import datetime, timezone
 

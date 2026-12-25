@@ -1,9 +1,4 @@
-"""Çekim eki tanıma — doğrudan birim testleri.
-
-Mutasyon denetimi (7 Eki 2026): modül yalnızca subscriber_matching üzerinden
-DOLAYLI test ediliyordu (mutant yakalama %47). Ek zinciri sınırı ve dönüş
-tipleri hiçbir testte sabitlenmemişti.
-"""
+"""Çekim eki tanıma — ek zinciri sınırı ve dönüş tipleri için doğrudan birim testleri."""
 from src.domain.services.turkish_morphology import is_inflection_of
 
 

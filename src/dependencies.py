@@ -9,7 +9,6 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 from src.infrastructure.config.database import get_db
 from src.adapters.repositories.news_repository import NewsRepository
-from src.adapters.repositories.user_repository import UserRepository
 from src.adapters.analysis.factory import build_analyzer, build_query_expander, build_question_answerer
 from src.adapters.search.chroma_search_repository import ChromaSearchRepository
 from src.adapters.cache.factory import build_cache
@@ -83,10 +82,6 @@ def get_market_data_adapter() -> MarketDataPort:
     if _market_data_adapter is None:
         _market_data_adapter = YahooFinanceMarketAdapter()
     return _market_data_adapter
-
-
-def get_user_repository(db: Session = Depends(get_db)) -> UserRepository:
-    return UserRepository(db)
 
 
 def get_news_service(db: Session = Depends(get_db)) -> NewsService:

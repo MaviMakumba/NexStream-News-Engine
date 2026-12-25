@@ -236,7 +236,7 @@ def app_path(request: Request) -> str:
 
 
 async def _rate_limit_handler(request: Request, exc: RateLimitExceeded):
-    """slowapi 429'u + güvenlik günlüğüne `rate_limited` (13 Eyl 2026, abuse)."""
+    """slowapi 429'u + güvenlik günlüğüne `rate_limited` (abuse)."""
     db = _audit_db()
     try:
         record_security_event(db, request, EventCategory.ABUSE, EventType.RATE_LIMITED,
@@ -271,8 +271,8 @@ async def _data_error_handler(request: Request, exc: DataError):
 
 app.add_exception_handler(DataError, _data_error_handler)
 # request_id: nginx'in X-Request-ID'si (yoksa üretilir) → ContextVar → JSON log +
-# security_events + yanıt header'ı. Middleware'ler ters sırada sarar; bu en
-# dışta olmalı ki CORS dahil her şey request_id'li çalışsın (13 Eyl 2026).
+# security_events + yanıt header'ı. Middleware'ler ters sırada sarar; bu en dışta olmalı
+# ki CORS dahil her şey request_id'li çalışsın.
 app.add_middleware(RequestContextMiddleware)
 
 origins = settings.cors_origins.split(",") if settings.cors_origins != "*" else ["*"]
@@ -322,7 +322,7 @@ async def usage_tracking_middleware(request: Request, call_next):
 async def _log_api_usage(user_key, path, method, status_code, response_ms):
     """Kullanım kaydını yazar; yalnız kişisel API anahtarı kullanıcıya yazılır.
 
-    Sitede gezinme anonim sayılır: günlük kota API kullanımı içindir (24 Ara 2026 kararı)."""
+    Sitede gezinme anonim sayılır: günlük kota API kullanımı içindir."""
     from src.adapters.repositories.user_repository import UserRepository
     db = SessionLocal()
     try:

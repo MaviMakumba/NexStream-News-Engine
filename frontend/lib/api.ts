@@ -199,10 +199,8 @@ export async function fetchStoryCluster(id: number): Promise<StoryClusterRespons
   return req<StoryClusterResponse>(`${V1}/news/${id}/sources`);
 }
 
-// v2.6 — RAG soru-cevap (roadmap #13). article_id null ise genel mod.
-// `language` opsiyonel — arayüzün kesin bildiği dil, backend'in kanıt-yok
-// şablonu için kullandığı karakter-sezgisi yerine geçer (27 Ağu 2026 bug'ı:
-// aksansız Türkçe soruda TR sitede İngilizce cevap geliyordu).
+// Soru-cevap. article_id null ise genel mod. `language`: arayüzün kesin bildiği
+// dil; backend'in tahmini aksansız Türkçe soruda yanılıp İngilizce dönebiliyor.
 export async function askQuestion(body: {
   question: string;
   article_id?: number | null;
@@ -252,10 +250,6 @@ export async function generateApiKey(): Promise<{ api_key: string }> {
 
 export async function revokeApiKey(): Promise<void> {
   await req(`${BASE}/account/api-key`, { method: "DELETE" });
-}
-
-export async function fetchApiKey(): Promise<{ api_key: string | null; has_api_key: boolean }> {
-  return req(`${BASE}/account/api-key`);
 }
 
 /** Hesabı kalıcı olarak siler — geri alınamaz (v2.1.2). */
@@ -399,7 +393,7 @@ export async function deleteSponsorPermanently(creds: AdminCreds, id: number): P
   await req(`${BASE}/admin/sponsors/${id}/permanent`, { method: "DELETE", headers: adminHeaders(creds) });
 }
 
-// v2.10 — /contact formundan gelen mesajlar (roadmap #26).
+// /contact formundan gelen mesajlar.
 export async function fetchContactMessages(creds: AdminCreds): Promise<ContactMessage[]> {
   return req<ContactMessage[]>(`${BASE}/admin/contact-messages`, { headers: adminHeaders(creds) });
 }
@@ -411,7 +405,7 @@ export async function markContactMessageRead(creds: AdminCreds, id: number): Pro
   });
 }
 
-// Güvenlik günlüğü (13 Eyl 2026) — moderator+ oturumu veya X-API-Key.
+// Güvenlik günlüğü — moderator+ oturumu veya X-API-Key.
 export interface SecurityEventFilters {
   email?: string;
   ip?: string;

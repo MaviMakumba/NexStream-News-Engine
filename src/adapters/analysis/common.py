@@ -1,16 +1,8 @@
 """Analyzer'lar arası paylaşılan prompt + JSON ayrıştırma + nötr fallback.
 
 Groq ve HuggingFace analyzer'ları aynı sözleşmeyi üretsin diye tek noktadan beslenir.
-
-31 Ağu 2026 (roadmap #25, TPD maliyeti düşürme): şablon metni ~278 token'dan
-~192 token'a sıkıştırıldı — aynı alan sözleşmesi, aynı sentiment kalibrasyon
-örnekleri (breakthrough/victory, disaster/death/crisis vb.), sadece madde
-işaretleri ve tekrarlayan kelimeler kırpıldı. Bu, makale içeriğinden BAĞIMSIZ
-sabit ek yük olduğu için her tek Groq çağrısında garanti tasarruf — haber
-başına ~86 token, günlük ~206 haber hacminde ~%9 TPD kazancı (bkz. CLAUDE.md
-BİLİNEN NOTLAR "TPD kotası" notu). Daha fazla sıkıştırma denenmedi: JSON
-şema uyumunun bozulma riski (yeniden deneme = daha FAZLA token) kazancı
-aşabilir, bu yüzden bilinçli olarak dengeli bir noktada durduruldu.
+Şablon metni her Groq çağrısında token yakar, kısa tut; ama daha fazla kısaltmak
+JSON uyumunu bozup yeniden denemeyle daha çok token harcatabilir.
 """
 import json
 import math
@@ -57,9 +49,9 @@ def new_article_ids(count: int) -> List[str]:
 
 
 def build_batch_prompt(texts: List[str], ids: List[str]) -> str:
-    """Tek istekte N haber. Groq'un bağlayıcı sınırı artık token değil İSTEK
-    sayısı (model başına 100/gün, 24 Ara 2026) — şablon da N habere bölünür.
-    Metinler JSON dizgesi olarak gider: haber metni sınırlayıcı taklit edemez."""
+    """Tek istekte N haber. Groq'un bağlayıcı sınırı token değil İSTEK sayısı
+    (model başına 100/gün) — şablon da N habere bölünür. Metinler JSON dizgesi
+    olarak gider: haber metni sınırlayıcı taklit edemez."""
     articles = json.dumps(
         [{"id": i, "text": t[:_MAX_ARTICLE_CHARS]} for i, t in zip(ids, texts)], ensure_ascii=False
     )

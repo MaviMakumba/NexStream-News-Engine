@@ -1,15 +1,9 @@
 """Görünür "güven skoru" — quality/credibility/corroboration'ı tek bir 0-100
-sayıya birleştiren saf hesap, dış bağımlılık yok (bkz. quality.py/credibility.py
-ile aynı felsefe). SAKLANMAZ — her okumada hesaplanır, çünkü corroboration_count
-zamanla artabilir (yeni bir kaynak aynı olayı doğrularsa) ve saklanan bir değer
-bu durumda bayatlar.
+sayıya birleştiren saf hesap, dış bağımlılık yok. SAKLANMAZ, her okumada hesaplanır:
+corroboration_count zamanla artabilir.
 
-31 Ağu 2026 (kullanıcı isteği): `NewsCard`'daki rozetin hover metni her
-haberde AYNI statik yüzdeleri ("kaynak güvenilirliği %45" gibi) yazıyordu —
-o haberin GERÇEKTEN kaç puan aldığını göstermiyordu. `trust_score_breakdown`
-bunun için eklendi; `compute_trust_score` artık onun parçalarının TOPLAMI
-(round(sum) DEĞİL, sum(round(parça))) — kullanıcı hover'daki 3 sayıyı elle
-toplasa, kartın üstündeki toplamla HER ZAMAN eşleşsin diye bilinçli tercih.
+Toplam, `trust_score_breakdown` parçalarının toplamıdır (sum(round(parça)), round(sum)
+DEĞİL) ki hover'daki 3 sayı karttaki toplamla HER ZAMAN eşleşsin.
 """
 from typing import Optional
 

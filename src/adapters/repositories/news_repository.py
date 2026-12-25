@@ -128,11 +128,8 @@ class NewsRepository(NewsRepositoryPort):
     def get_latest_news(self, limit: int, sentiment_filter: Optional[str] = None) -> List[Article]:
         """Ana akış — YAYIN tarihine göre sıralanır, kayıt zamanına göre DEĞİL.
 
-        31 Ağu 2026 öncesi `created_at.desc()` kullanıyordu: worker bir kaynağın
-        TÜM yeni haberlerini art arda kaydettiği için created_at kaynak bazında
-        kümeleniyordu (aynı kaynağın 20+ haberi arka arkaya görünüyordu, kullanıcı
-        bulgusu). `published_at` NULL ise (v1.4 öncesi scrape'ler) `created_at`e
-        düşer — `get_articles_for_export`'taki coalesce deseniyle aynı disiplin.
+        Worker bir kaynağın tüm haberlerini art arda kaydeder; kayıt zamanı aynı kaynağı
+        arka arkaya dizerdi. `published_at` NULL ise `created_at`e düşer.
         """
         query = self.db.query(NewsORM)
         if sentiment_filter:
@@ -210,11 +207,8 @@ class NewsRepository(NewsRepositoryPort):
 
     def get_news_paginated(self, limit: int, before: Optional[Tuple[datetime, int]] = None, source: Optional[str] = None, sentiment: Optional[str] = None, topic: Optional[str] = None, min_quality: Optional[float] = None) -> List[Article]:
         """YAYIN tarihine göre (yeni → eski), eşitlikte id.desc. `before` = önceki
-        sayfanın son satırının (etkin tarih, id) çifti.
-
-        Eskiden `id.desc()` idi: id kayıt sırasıdır, worker backlog'daki eski bir
-        haberi sonradan kaydedince yüksek id alıp listenin tepesine çıkıyordu
-        (kullanıcı bulgusu, 29 Eyl 2026)."""
+        sayfanın son satırının (etkin tarih, id) çifti. Yalnız id'ye göre sıralama
+        yetmez: sonradan kaydedilen eski haber listenin tepesine çıkar."""
         effective_date = func.coalesce(NewsORM.published_at, NewsORM.created_at)
         q = self.db.query(NewsORM)
         if before is not None:

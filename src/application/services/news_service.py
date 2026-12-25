@@ -62,15 +62,10 @@ _GENERIC_ENTITY_SOURCE_FLOOR = 4
 # Turkish nominal suffixes ordered longest-first so we always strip the longest match.
 # Enables queries like "beşiktaşın hocası" to match articles containing "beşiktaş hocası".
 _TR_SUFFIXES = TR_NOMINAL_SUFFIXES   # tek doğruluk kaynağı: domain/services/turkish_morphology.py
-# Doğal dilli sorularda (RAG) hiçbir konu bilgisi taşımayan Türkçe soru
-# parçacıkları — 27 Ağu 2026'da canlı QA'da bulundu: "israil türkiye savaşı
-# çıkar mı" gibi bir soruda "mı" tek başına coverage bölenini şişirip
-# gerçekten ilgili bir haberin skorunu yapay olarak düşürüyordu. `_TR_SUFFIXES`
-# İSİM çekim ekleri içindir, "-dir/-dır" (ek-fiil/copula) burada YOK — bu
-# yüzden "nedir"/"kimdir" gibi bileşik formlar stemlemeyle küçülmüyor,
-# AYRICA literal olarak listelenmesi gerekiyor. Sadece `_canonical_terms`
-# (relevans skoru) etkilenir, `_tokenize` (SQL aday havuzu) etkilenmez —
-# oraya girmesi zararsız, aday kümesini daraltmaz sadece biraz genişletir.
+# Doğal dilli sorularda konu bilgisi taşımayan Türkçe soru parçacıkları: coverage
+# bölenini şişirip ilgili haberin skorunu düşürürler. "nedir"/"kimdir" gibi bileşikler
+# ayrıca listelenir, çünkü `_TR_SUFFIXES` yalnız isim çekim eklerini kapsar. Sadece
+# `_canonical_terms` (relevans skoru) etkilenir, `_tokenize` (aday havuzu) etkilenmez.
 _TR_QUESTION_STOPWORDS = frozenset({
     "mı", "mi", "mu", "mü",
     "mıdır", "midir", "mudur", "müdür",
@@ -83,8 +78,7 @@ _TR_QUESTION_STOPWORDS = frozenset({
     "kaç", "kaçtır",
 })
 # Cümle başında büyük harfle yazılıp özel isim OLMAYAN soru/zaman sözcükleri —
-# `_distinguishing_query_terms` bunları özel isim sanıp "dün" geçen alakasız bir
-# haberi kanıt paketinde tutuyordu (RAG #13, 29 Eyl 2026). Küçük, elle bakımı yapılan liste.
+# `_distinguishing_query_terms` bunları özel isim sanmasın.
 _NON_ENTITY_CAPS = frozenset({
     "dün", "bugün", "yarın", "şimdi", "geçen", "son", "neden", "nasıl", "niçin", "ne", "nerede",
     "kim", "kimin", "hangi", "kaç", "peki", "acaba", "bu", "şu", "o", "bir", "var", "yok",
@@ -93,10 +87,8 @@ _NON_ENTITY_CAPS = frozenset({
 })
 # Hem semantik hem keyword aramada çıkan sonuç daha güvenilirdir → küçük bonus.
 _DOUBLE_HIT_BONUS = 0.10
-# Sorgudaki özel isim (grounding terimi) hiçbir adayda literal geçmiyorsa
-# uygulanan çarpımsal ceza — sert filtre DEĞİL, fail-open: en yüksek semantik
-# skorlu sonuç yine de (düşük skorla) görünür kalır (roadmap #21'in ikinci
-# turu — "maç heyecanı" şablon gürültüsü bug'ının kökü, bkz. CLAUDE.md).
+# Sorgudaki özel isim hiçbir adayda geçmiyorsa uygulanan çarpımsal ceza. Sert filtre
+# DEĞİL: en yüksek semantik skorlu sonuç düşük skorla da olsa görünür kalır.
 _GROUNDING_PENALTY = 0.3
 # LLM sorgu genişletmesinden gelen ikincil terimlerin skor ağırlığı — asıl
 # (birincil) eşleşmeyi asla domine etmesin diye 1.0'ın belirgin altında.
@@ -112,10 +104,9 @@ _MIN_RESTORABLE_CHARS = 4
 # `hybrid_search`). Bölen mevcut havuz sabitlerinden türetilir: birincil
 # bütçenin yarısı, taban `_MIN_CANDIDATES`'ın yarısı (=10).
 _SECONDARY_CANDIDATE_DIVISOR = 2
-# Sorgudaki "konu terimi" (anchor: bilinen bir varlığı adlandıran ya da büyük harfle yazılmış
-# sözcük) kapsama skorunda sıradan bir terimin bu kadar katı sayılır. "beşiktaş avrupa liginde
-# kaç gol attı" gibi doğal dilli sorularda konu terimi "gol/lig" gibi genel kelimelerin
-# arasında seyreliyor, yalnız onlarla eşleşen haberler öne geçiyordu (16 Eki 2026).
+# Sorgudaki "konu terimi" (bilinen bir varlık ya da büyük harfle yazılmış sözcük) kapsama
+# skorunda sıradan bir terimin bu kadar katı sayılır. Yoksa "beşiktaş avrupa liginde kaç
+# gol attı" gibi sorularda konu "gol/lig" gibi genel kelimeler arasında seyreliyor.
 _ANCHOR_WEIGHT = 3.0
 # Bilinen varlık adları sözlüğü: son N saatin haberlerindeki TEK sözcüklü varlıklar. Sık
 # değişmez, her istekte DB'ye gitmesin diye TTL'li (modül düzeyi — servis istek başına kurulur).
@@ -193,18 +184,15 @@ class NewsService:
         """Tek kaynağı alır: çek → tekilleştir → kaydet → indexle. LLM BEKLEMEZ.
 
         Haber analizsiz (`entities=None`) yayına girer; duygu/özet/konu alanlarını
-        `analyze_pending` arkadan toplu doldurur. Eskiden analiz bu döngünün
-        içindeydi: Groq kotası dolunca (24 Ara 2026: model başına 100 istek/gün)
-        her haber ~14 dk bekletiyor, tüm kaynakların akışını durduruyordu.
+        `analyze_pending` arkadan toplu doldurur, böylece Groq kotası dolunca akış durmaz.
         ChromaDB hataları kaydı engellemez (PostgreSQL tek doğruluk kaynağı).
 
-        max_new_articles: bu turda en fazla kaç YENİ haber alınsın (None =
-        sınırsız). Kalanlar kaydedilmediği için sonraki taramada yine "yeni"dir.
+        max_new_articles: bu turda en fazla kaç YENİ haber alınsın (None = sınırsız).
+        Kalanlar kaydedilmediği için sonraki taramada yine "yeni"dir.
 
-        Tazelik önceliği (S2): analiz sırası EN YENİ yayın tarihinden başlar,
-        `max_article_age_hours`'tan eski haber hiç analiz edilmez (bkz.
-        `domain/policies/ingest_policy.py`). `daily_cap`: bu kaynağın son 24 saatte
-        kaydedebileceği toplam haber; dolunca tur atlanır (Groq kotası korunur).
+        En yeni yayın tarihinden başlanır, `max_article_age_hours`'tan eski haber alınmaz
+        (bkz. `domain/policies/ingest_policy.py`). `daily_cap`: bu kaynağın son 24 saatte
+        kaydedebileceği toplam haber; dolunca tur atlanır.
         """
         logger.info("Güncelleme başladı: %s", scraper.__class__.__name__)
         articles: List[Article] = await scraper.fetch_news()
@@ -283,21 +271,15 @@ class NewsService:
         """Semantik (ChromaDB) ve keyword (PostgreSQL) aramayı birleştirir.
 
         Skor = (max(semantik, keyword) + double-hit bonus) * recency çarpanı
-        (`_decay_factor` — bugün 1.0, `search_recency_window_days` sonra
-        `search_recency_decay_floor`'a iner). Additive bonus yerine çarpımsal
-        decay kullanılır: skor tavanına (1.0) takılan tam eşleşmeler artık
-        tazelikten etkilenmeye devam eder, sadece toplama ile maskelenmez.
-        Taraflardan biri hata verirse diğeri tek başına sonuç döndürür.
+        (`_decay_factor`: bugün 1.0, `search_recency_window_days` sonra
+        `search_recency_decay_floor`). Çarpımsal decay sayesinde skor tavanına takılan tam
+        eşleşmeler de tazelikten etkilenir. Taraflardan biri hata verirse diğeri tek başına
+        sonuç döndürür.
 
-        `query_expander` (opsiyonel) — LLM ile ilişkili ek terimler üretir
-        ("İstanbul" → "Beykoz"). SADECE keyword tarafına, düşük ağırlıkla
-        (`_EXPANSION_WEIGHT`) eklenir; semantik taraf hiç etkilenmez (embedding
-        sorgusunu genişletilmiş terimlerle şişirmek orijinal sorgunun anlamını
-        sulandırma riski taşır). Genişletilmiş terimler için AYRI ve daha küçük
-        bütçeli bir keyword sorgusu atılır — birincil sorgunun LIMIT'ini
-        paylaşmasınlar diye (bkz. aşağıdaki yorum). Genişletme başarısız olursa
-        (exception/boş liste) arama sessizce orijinal sorguyla devam eder —
-        bkz. spec "arama ilişkisel genişletme" (20 Ağu 2026).
+        `query_expander` (opsiyonel) ilişkili ek terimler üretir ("İstanbul" → "Beykoz").
+        SADECE keyword tarafına, düşük ağırlıkla (`_EXPANSION_WEIGHT`) ve ayrı bir sorguyla
+        eklenir; embedding sorgusunu şişirmek anlamı sulandırırdı. Başarısız olursa arama
+        orijinal sorguyla devam eder.
         """
         candidate_size = min(max(n_results * _CANDIDATE_MULTIPLIER, _MIN_CANDIDATES), _MAX_CANDIDATES)
         expanded_terms = self._expanded_terms(query)
@@ -508,19 +490,11 @@ class NewsService:
 
     @staticmethod
     def _lower_tr_safe(text: str) -> str:
-        """Python'un varsayılan `.lower()`'ı Türkçe büyük "İ"yi (U+0130) tek
-        bir "i" değil "i" + birleşen nokta işaretine (U+0307) çeviriyor —
-        bu da `\\b`-anchor'lı bir regex eşleşmesinin başlangıç noktasını
-        bozup KAÇMASINA yol açıyor ("İsrailli".lower() metninde "israil"
-        hiç eşleşmiyordu, 27 Ağu 2026'da RAG canlı QA'sında bulundu).
+        """Python'un `.lower()`'ı "İ"yi "i" + birleşen nokta (U+0307) yapar ve `\\b`
+        eşleşmesini bozar ("İsrailli" metninde "israil" bulunmaz); burada düzeltilir.
 
-        `subscriber_matching._tr_lower`'ın AKSİNE düz ASCII "I"ya
-        DOKUNMUYORUZ — kaynakların 6'sı İngilizce (BBC Technology, TechCrunch
-        vb.), "Israel"/"Iran"/"Instagram" gibi kelimelerin baş harfi düz ASCII
-        "I" ve Python'un varsayılan davranışı (I→i) bunlar için zaten DOĞRU.
-        Türkçe'nin büyük noktasız I'sını (İngilizce'de hiç yok) "ı"ya çeviren
-        ek dönüşüm SADECE tek-dilli (TR) bir korpus için güvenli — burada
-        TR+EN karışık bir korpus var, o dönüşüm İngilizce içeriği bozardı."""
+        `subscriber_matching._tr_lower`'ın AKSİNE düz ASCII "I"ya dokunulmaz: korpus
+        TR+EN karışık, I→ı dönüşümü "Israel"/"Iran" gibi İngilizce kelimeleri bozardı."""
         return text.replace("İ", "i").lower()
 
     @staticmethod
@@ -622,10 +596,8 @@ class NewsService:
     def _tokenize(query: str) -> List[str]:
         """Sorguyu kelimelere böler ve her kelimenin TR kökünü de havuza ekler.
 
-        SADECE SQL aday havuzunu genişletmek içindir (`keyword_search(terms=...)`)
-        — hem çekimli hem kök haliyle OR koşulu kurmak zarar vermez, aday
-        kümesini büyütür. Coverage/relevans skoru için BUNU KULLANMA, bkz.
-        `_canonical_terms` (18 Ağu 2026'da bulunan skor seyreltme bug'ı).
+        SADECE SQL aday havuzunu genişletmek içindir (`keyword_search(terms=...)`).
+        Relevans skoru için KULLANMA, bkz. `_canonical_terms`.
         """
         tokens = [w for w in re.findall(r"\w+", NewsService._lower_tr_safe(query)) if len(w) >= 2 and not is_question_word(w)]
         seen: set = set(tokens)
@@ -639,25 +611,12 @@ class NewsService:
 
     @staticmethod
     def _canonical_terms(query: str) -> List[str]:
-        """Coverage/relevans skoru için TEK terim/kelime — `_tokenize`'ın aksine
+        """Coverage/relevans skoru için kelime başına TEK terim: varsa kökü, yoksa kendisi.
 
-        kelimeyi VE kökünü ayrı ayrı tutmaz, sadece kökü (varsa) kullanır.
-        Neden: `_stem_tr` bir SUFFIX kırpması olduğu için kök her zaman orijinal
-        kelimenin bir ÖN EKİdir — kökle eşleşen her metin, orijinal kelimeyle de
-        potansiyel eşleşir (substring ilişkisi). İkisini de ayrı terim sayıp
-        `_keyword_relevance`'daki coverage bölenine (n) eklemek hiçbir ek bilgi
-        katmadan böleni şişiriyordu: "beşiktaşın" gibi tek kelimelik ekli bir
-        sorgu 2 terime (["beşiktaşın","beşiktaş"]) genişliyor, metinde SADECE
-        kök eşleştiği için kapsama %50'de kalıp skor yapay olarak yarıya
-        düşüyordu (0.9 yerine ~0.45) — bu da embedding aramasının ürettiği
-        alakasız ama görece yüksek skorlu (~0.5) sonuçların altına düşmesine,
-        yani aramanın komple alakasız sonuçlarla dolmasına yol açıyordu
-        (18 Ağu 2026'da canlıda `"beşiktaşın"` ile bulundu — bkz. CLAUDE.md).
-
-        Ayrıca Türkçe soru parçacıklarını (`_TR_QUESTION_STOPWORDS`) eler —
-        RAG'ın doğal dilli sorularında ("... çıkar mı?", "... nedir?") bunlar
-        hiçbir konu bilgisi taşımadan böleni şişirip skoru yapay düşürüyordu
-        (27 Ağu 2026'da canlı QA'da bulundu).
+        Kök her zaman kelimenin ön ekidir, kökle eşleşen metin kelimeyle de eşleşir. İkisini
+        ayrı terim saymak bilgi katmadan böleni şişirir: "beşiktaşın" sorgusunda kapsama
+        %50'de kalır ve sonuç alakasız semantik eşleşmelerin altına düşer. Aynı nedenle
+        Türkçe soru parçacıkları (`_TR_QUESTION_STOPWORDS`) elenir.
         """
         tokens = [w for w in re.findall(r"\w+", NewsService._lower_tr_safe(query))
                   if len(w) >= 2 and not is_question_word(w)]   # "kaçıncı" stem'lenmeden ELENİR
@@ -695,34 +654,17 @@ class NewsService:
     ) -> float:
         """Coverage tabanlı keyword skoru: terimlerin yüzde kaçı hangi alanda geçiyor.
 
-        Alanlar ayrı puanlanır ve en iyisi alınır — başlıkta tam eşleşme,
-        içerikte kısmi eşleşmeden her zaman üstündür (_FIELD_WEIGHTS).
+        Alanlar ayrı puanlanır ve en iyisi alınır — başlıkta tam eşleşme, içerikte kısmi
+        eşleşmeden her zaman üstündür (_FIELD_WEIGHTS). `query_terms` `_canonical_terms()`
+        çıktısı olmalı, `_tokenize()` DEĞİL.
 
-        `query_terms` burada `_canonical_terms()`'ın çıktısı olmalı (bir orijinal
-        kelime = bir terim) — `_tokenize()`'ın çıktısını (kelime+kök ayrı ayrı)
-        VERME, coverage bölenini yapay şişirir (bkz. `_canonical_terms` docstring).
+        Eşleşme kelimenin BAŞINDA aranır (`\\bterim`): çekimli haller yakalansın ama "ada"
+        kökü "havadan"ın ortasında eşleşmesin.
 
-        Eşleşme kelimenin BAŞINDA aranır (`\\bterim`), metnin herhangi bir yerinde
-        geçen ham bir alt dizi olarak DEĞİL — kök bir SUFFIX kırpması olduğu için
-        orijinal kelimenin çekimli hallerini yakalamak ister ("adana" → kök "ada",
-        metinde "adanada" gibi bir çekimi yakalasın), ama ham `t in text` bunu
-        kelime sınırı gözetmeden yapıyordu: "ada" kökü "havadan" kelimesinin
-        ORTASINDA da eşleşiyor, alakasız haberleri en üst sıraya taşıyordu
-        (20 Ağu 2026'da canlıda "Adana" aramasıyla bulundu).
-
-        `secondary_terms` (opsiyonel) — LLM sorgu genişletmesinden gelen
-        ilişkili terimler ("İstanbul" → "Beykoz"). Bunlar AYRI bir coverage
-        hesabıyla skorlanır ve `_EXPANSION_WEIGHT` (0.4) ile küçültülerek asıl
-        skora eklenir. Verilen GARANTİ şudur: ikincil katkı tavanı
-        `0.9 * _EXPANSION_WEIGHT = 0.36`, birincil tavanın (0.9) belirgin
-        altındadır — yani sadece-ikincil bir eşleşme, güçlü bir birincil
-        eşleşmenin ulaştığı skora ASLA ulaşamaz. Bunun ötesinde bir sıralama
-        garantisi YOKTUR: zayıf/kısmi bir birincil eşleşme (örn. üç terimden
-        biri, sadece içerikte → ~0.167) güçlü bir ikincil eşleşmenin (başlıkta
-        tam kapsama → 0.36) altında kalabilir. Bu KASITLIDIR — gerçekten ilgili
-        genişletilmiş-terim haberlerinin yüzeye çıkabilmesini sağlar, aksi halde
-        kalıcı olarak gömülü kalırlardı (20 Ağu 2026, bkz. spec "arama ilişkisel
-        genişletme").
+        `secondary_terms` (opsiyonel) sorgu genişletmesinden gelir; ayrı bir coverage ile
+        skorlanıp `_EXPANSION_WEIGHT` (0.4) ile küçültülerek eklenir. Tavanı 0.36'dır, yani
+        sadece-ikincil bir eşleşme güçlü bir birincil eşleşmeye (0.9) ASLA ulaşamaz. Zayıf
+        bir birincil eşleşmeyi geçebilmesi KASITLIDIR: ilgili haberler yüzeye çıkabilsin.
         """
         title = NewsService._lower_tr_safe(article.title) if article.title else ""
         summary = NewsService._lower_tr_safe(article.summary) if article.summary else ""
@@ -796,17 +738,13 @@ class NewsService:
         return set(NewsService._entity_name_map(entities).keys())
 
     def _distinguishing_entity_keys(self, article: Article, candidates: list, target_keys: Optional[set] = None) -> set:
-        """Hedefin entity'lerinden bu pencerede "ayırt edici" (jenerik OLMAYAN)
-        olanları döner — bkz. `_GENERIC_ENTITY_SOURCE_FLOOR`. Hem entity-overlap
-        corroboration'da (`_find_corroborating_articles`) HEM semantik eşleşme
-        doğrulamasında (`get_story_cluster`) kullanılan TEK ortak fonksiyon —
-        iki sinyal "ayırt edicilik"i farklı şekilde tanımlarsa yine tutarsızlık
-        garantidir (24 Ağu 2026'da canlıda bulundu, bkz. CLAUDE.md).
+        """Hedefin entity'lerinden bu pencerede "ayırt edici" (jenerik OLMAYAN) olanları
+        döner — bkz. `_GENERIC_ENTITY_SOURCE_FLOOR`. Bir entity ne kadar çok FARKLI kaynakta
+        geçiyorsa o kadar az ayırt edicidir (ör. "Türkiye").
 
-        Bir entity ne kadar çok FARKLI kaynakta geçiyorsa o kadar az ayırt
-        edicidir (ör. "Türkiye" gibi ülke adları). `candidates` çağıran tarafından
-        geçirilir — aynı pencerenin (ör. `get_recent_articles_with_entities`)
-        birden fazla amaç için tekrar sorgulanmasını önlemek içindir.
+        Entity-overlap, semantik doğrulama ve ilgili haberler bu TEK fonksiyonu kullanır ki
+        "ayırt edicilik" her yerde aynı şey olsun. `candidates` çağırandan gelir, aynı
+        pencere iki kez sorgulanmasın.
         """
         target_keys = target_keys if target_keys is not None else set(self._entity_name_map(article.entities))
         source_counts: dict = {}
@@ -818,24 +756,14 @@ class NewsService:
         return {k for k in target_keys if len(source_counts.get(k, ())) < _GENERIC_ENTITY_SOURCE_FLOOR}
 
     def _find_corroborating_articles(self, article: Article, hours: int = 48) -> list:
-        """`_count_corroboration` ile TAM AYNI kriteri uygular ama sadece sayı değil
-        gerçek (Article, skor) çiftlerini döner — skor = paylaşılan entity oranı (0,1].
+        """`_count_corroboration` ile TAM AYNI kriteri uygular ama gerçek (Article, skor)
+        çiftlerini döner — skor = paylaşılan entity oranı (0,1]. Rozetin saydığı kaynaklar
+        panelde (`get_story_cluster`) HER ZAMAN görünsün diye ikisi bu fonksiyonu paylaşır.
 
-        Bu ikisinin ortak bir yardımcıda birleşmesinin nedeni: `get_story_cluster`
-        eskiden tamamen farklı bir sinyal (ChromaDB semantik embedding, eşik 0.72)
-        kullanıyordu — rozet "2 kaynak doğruluyor" derken panel "kaynak bulunamadı"
-        gösterebiliyordu, çünkü ikisi asla aynı şeyi ölçmüyordu (20 Ağu 2026'da
-        canlıda bulundu). Artık `get_story_cluster` bu listeyi semantik sonuçlarla
-        BİRLEŞTİRİYOR — rozetin saydığı kaynaklar panelde HER ZAMAN görünür.
-
-        Kriter: >=2 ortak entity, farklı kaynak, haberin ±`hours` saati İÇİNDE (şimdiye göre
-        değil: yoksa rozeti "3 kaynak" diyen eski haberin paneli boşalıyordu) — AMA
-        paylaşılan entity'lerden en az biri bu pencerede "ayırt edici" olmalı
-        (bkz. `_distinguishing_entity_keys`). Aksi halde sadece "Türkiye" +
-        "İstanbul" gibi neredeyse HER Türkçe haberde geçen iki jenerik lokasyonu
-        paylaşan iki alakasız makale (ör. bir röportaj ile bir futbol maçı)
-        %100 skorla "aynı olayı anlatıyor" sayılıyordu (24 Ağu 2026'da canlıda
-        bulundu — bkz. CLAUDE.md).
+        Kriter: >=2 ortak entity, farklı kaynak, haberin ±`hours` saati içinde (şimdiye göre
+        değil: yoksa eski haberin paneli boşalır) ve ortak entity'lerden en az biri ayırt
+        edici (`_distinguishing_entity_keys`). Son şart olmadan yalnız "Türkiye" + "İstanbul"
+        paylaşan iki alakasız haber "aynı olay" sayılıyordu.
         """
         target_map = self._entity_name_map(article.entities)
         target_keys = set(target_map)
@@ -878,21 +806,12 @@ class NewsService:
         article.credibility_score = compute_credibility(base_credibility(article.source), corroboration)
 
     def get_related(self, article_id: int, limit: int = 5) -> dict:
-        """Entity kesişimine göre ilgili haberleri bulur (ilişki grafı, Pro+ özelliği).
+        """Entity kesişimine göre ilgili haberleri bulur (Pro+ özelliği).
 
-        Ayrı bir ilişki tablosu YOKTUR — son 500 entity'li haber on-the-fly
-        taranır, ortak entity sayısına (eşitlikte tarihe) göre sıralanır.
-
-        Paylaşılan entity'lerden EN AZ biri "ayırt edici" olmalı (bkz.
-        `_distinguishing_entity_keys` — corroboration/story-cluster ile AYNI
-        fonksiyon, aynı jenerik-entity kavramı). Bu filtre 24 Ağu 2026'da
-        eklendi: `_find_corroborating_articles`'daki jenerik-entity bug'ı
-        düzeltilirken, `get_related`'ın AYNI zayıflığı (üstelik daha hafif bir
-        eşikle — tek bir ortak entity bile yetiyordu) hiç kontrol edilmemiş
-        olduğu fark edildi. Canlı testte doğrulandı: "Ankara" paylaşan HERHANGİ
-        iki haber (bir yangın haberiyle bir futbol maçı, bir cinayet haberi,
-        bir sınav sonucu haberi...) "ilgili" sayılıyordu — bu ÜCRETLİ bir
-        özellik olduğu için etkisi corroboration'dan daha ciddiydi.
+        Ayrı bir ilişki tablosu YOKTUR — son 500 entity'li haber on-the-fly taranır, ortak
+        entity sayısına (eşitlikte tarihe) göre sıralanır. Ortak entity'lerden EN AZ biri
+        ayırt edici olmalı (`_distinguishing_entity_keys`): yoksa yalnız "Ankara" geçen her
+        iki haber "ilgili" sayılırdı.
         """
         target = self.repository.get_article_by_id(article_id)
         if target is None:
@@ -935,36 +854,22 @@ class NewsService:
         return {"article_id": article_id, "related": related}
 
     def get_story_cluster(self, article_id: int, limit: int = 6) -> Optional[dict]:
-        """"Bu haberi kim nasıl anlatıyor" — aynı olayı kapsayan diğer kaynaklar
-        (v2.2, rakip taraması — Ground News Blindspot'un küçük ölçekli hali).
+        """"Bu haberi kim nasıl anlatıyor" — aynı olayı kapsayan diğer kaynaklar.
 
         İki sinyali BİRLEŞTİRİR:
-          1. Semantik (ChromaSearchRepository.find_similar) — farklı kelimelerle
-             anlatılan ama embedding'i yakın olan makaleler.
-          2. Entity-overlap (`_find_corroborating_articles`) — kartta gösterilen
-             "N kaynak doğruluyor" rozetiyle (`corroboration_count`) BİREBİR AYNI
-             kriter. Eskiden panel SADECE (1)'i kullanıyordu; rozet (2)'ye göre
-             hesaplandığı için rozet "2 kaynak" derken panel eşik (0.72) tutmadığında
-             "kaynak bulunamadı" gösterebiliyordu (20 Ağu 2026'da canlıda bulundu).
-             Artık rozetin saydığı her kaynak panelde de garanti görünür.
+          1. Semantik (ChromaSearchRepository.find_similar) — farklı kelimelerle anlatılan
+             ama embedding'i yakın olan makaleler.
+          2. Entity-overlap (`_find_corroborating_articles`) — karttaki "N kaynak
+             doğruluyor" rozetiyle BİREBİR AYNI kriter.
 
-        Semantik sonuçlar EK OLARAK entity doğrulamasından geçer: kısa/kalıplaşmış
-        haber şablonlarında (ör. "X'de orman yangını çıktı") embedding benzerliği
-        FARKLI gerçek olayları (farklı şehirlerdeki farklı yangınlar) aynı "story"
-        sayabiliyordu — hiçbir entity paylaşmadıkları halde (24 Ağu 2026'da canlıda
-        bulundu: Ankara'daki bir yangın haberi, Kaş/Kemer/Bursa/Uludağ'daki alakasız
-        yangınlarla eşleşmişti). Hedefin en az bir ayırt edici entity'si varsa
-        (`_distinguishing_entity_keys`), semantik bir eşleşme SADECE bu entity'lerden
-        birini paylaşıyorsa kabul edilir. Hedefin hiç ayırt edici entity'si yoksa
-        (ör. NER hiçbir şey çıkaramadıysa) doğrulama atlanır — elimizde ayırt edecek
-        sinyal yoksa semantik sonucu olduğu gibi bırakmak, hepsini elemekten iyidir.
+        Semantik sonuç ayrıca hedefin ayırt edici entity'lerinden birini paylaşmalı: kalıp
+        haberlerde ("X'de orman yangını çıktı") farklı olaylar da benzer çıkar. Hedefin ayırt
+        edici entity'si yoksa doğrulama atlanır.
 
-        `search_repository` opsiyoneldir — ChromaDB yapılandırılmamışsa sadece (2)
-        çalışır, çökmez. Sonuçlar skora göre azalan sıralanır, `limit` ile kesilir.
+        `search_repository` opsiyoneldir, yoksa sadece (2) çalışır. Sonuçlar skora göre
+        azalan sıralanır, `limit` ile kesilir.
         """
-        # Hedef yoksa (silinmiş/negatif/uydurma ID) None → router 404. Eskiden
-        # semantik arama + entity-overlap yine de koşup boş liste dönüyordu
-        # (12 Eyl 2026 güvenlik turu: /news/-999/sources canlıda 200 dönüyordu).
+        # Hedef yoksa (silinmiş/uydurma ID) None → router 404.
         target = self.repository.get_article_by_id(article_id)
         if target is None:
             return None
@@ -1019,10 +924,9 @@ class NewsService:
         sources = sorted(combined.values(), key=lambda s: s["score"], reverse=True)[:limit]
         return {"article_id": article_id, "sources": sources}
 
-    # ── RAG soru-cevap (roadmap #13) ────────────────────────────────────────
-    # Kanıt kapısı deterministik kodda çözülür, soru başına en fazla 1 Groq
-    # çağrısı (kanıt yoksa 0). Bkz. spec
-    # docs/superpowers/specs/2026-08-26-rag-soru-cevap-design.md.
+    # ── RAG soru-cevap ──────────────────────────────────────────────────────
+    # Kanıt kapısı kodda çözülür, soru başına en fazla 1 Groq çağrısı (kanıt yoksa 0).
+    # Tasarım: docs/superpowers/specs/2026-08-26-rag-soru-cevap-design.md
 
     _NO_EVIDENCE_TEXT = {
         "TR": "Takip ettiğim kaynaklarda bu konuda doğrulanabilir bir gelişme bulunmuyor.",
@@ -1068,11 +972,9 @@ class NewsService:
             return {}
 
     def _retrieval_candidates(self, question: str, target: Optional[Article]) -> list:
-        """Genel modda hybrid_search, habere özel modda get_story_cluster
-        sonuçlarını ortak bir şekle (id/score/source, id daima int) normalize
-        eder. Malformed-result guard: id/score çözülemeyen adaylar sessizce
-        elenir (bkz. CLAUDE.md 'arama ilişkisel genişletme' dersi, aynı
-        defect class)."""
+        """Genel modda hybrid_search, habere özel modda get_story_cluster sonuçlarını
+        ortak bir şekle (id/score/source, id daima int) normalize eder; id/score
+        çözülemeyen adaylar sessizce elenir."""
         raw = self.hybrid_search(question, n_results=8) if target is None \
             else self.get_story_cluster(target.id, limit=6).get("sources", [])
         candidates = []
@@ -1087,19 +989,13 @@ class NewsService:
     def answer_question(self, question: str, article_id: Optional[int] = None,
                          history: Optional[list] = None,
                          ui_language: Optional[str] = None) -> Optional[dict]:
-        """Kanıt kapısı: retrieval skorları `settings.rag_retrieval_threshold`
-        altındaysa Groq'a HİÇ gidilmez (kota harcanmaz). Habere özel modda
-        hedef makale eşikten muaftır — kullanıcı zaten O haberi soruyor.
-        Dönüş `None` ise (sadece habere özel modda) `article_id` bulunamadı
-        demektir, router 404 döner. Groq tüm denemeleri tüketirse
-        `QuestionAnsweringError` fırlatır (fail-open DEĞİL, bkz. spec 'Amaç').
+        """Kanıt kapısı: retrieval skorları `settings.rag_retrieval_threshold` altındaysa
+        Groq'a HİÇ gidilmez. Habere özel modda hedef makale eşikten muaftır — kullanıcı
+        zaten O haberi soruyor. `None` = `article_id` bulunamadı (router 404 döner). Groq
+        başarısız olursa `QuestionAnsweringError` fırlatır (fail-open DEĞİL).
 
-        `ui_language` (opsiyonel, "TR"/"EN") — SADECE kanıt-yok şablonunun
-        dilini seçer, frontend'in kesin bildiği arayüz dili. 27 Ağu 2026'da
-        canlıda bulundu: `_looks_turkish` karakter sezgisi aksansız Türkçe
-        soruda ("gram altin tekrar cikar mi" — hiç ğüşıöç yok) yanlış EN
-        tahmin ediyordu, TR sitede cevap İngilizce geliyordu. Verilmezse
-        (eski istemci/doğrudan API) eski heuristiğe düşülür."""
+        `ui_language` ("TR"/"EN") SADECE kanıt-yok şablonunun dilini seçer. Verilmezse
+        karakter sezgisine düşülür, o da aksansız Türkçe soruda yanılabilir."""
         if self.qa_port is None:
             raise QuestionAnsweringError("Soru-cevap servisi yapılandırılmamış")
         history = history or []

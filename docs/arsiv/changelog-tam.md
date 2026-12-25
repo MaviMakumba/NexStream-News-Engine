@@ -982,7 +982,7 @@ tetiklenip sunucu logunda başarı satırıyla doğrulandı (kök neden:
 `EMAIL_PROVIDER=auto` SMTP'yi/kullanıcının kişisel Gmail'ini Resend'e
 tercih ediyordu, bildirim mailleri Primary'ye düşüyor + kişisel Gmail spam'e
 düşmeye başlamıştı). Ardından canlı site de bu domain'e taşındı: A kaydı
-Elastic IP'ye (`63.178.59.10`) çevrildi, mevcut Let's Encrypt sertifikası
+Elastic IP'ye (`<eski-sunucu-ip>`) çevrildi, mevcut Let's Encrypt sertifikası
 `certbot --expand` ile YENİ sertifika almadan aynı `live/` dizinine 2 domain
 daha eklendi (SAN: `nexstreamnews.com`, `www.nexstreamnews.com`,
 `nexstreamnewsengine.duckdns.org`), `infra/nginx/nginx.conf`'ta asıl 443

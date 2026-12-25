@@ -7,9 +7,8 @@ import { useSettings } from "@/lib/settings-context";
 import { SECURITY_POLICY } from "@/lib/legal-content";
 import { UI } from "@/lib/i18n";
 
-// /terms ve /privacy ile birebir aynı iskelet — içerik lib/legal-content.ts'te
-// (12 Eyl 2026 güvenlik turu: sorumlu ifşa kanalı + izinsiz test yasağı,
-// /.well-known/security.txt'nin Policy alanı buraya işaret eder).
+// /terms ve /privacy ile aynı iskelet — içerik lib/legal-content.ts'te.
+// /.well-known/security.txt'nin Policy alanı buraya işaret eder.
 export default function SecurityPage() {
   const { lang } = useSettings();
   const page = SECURITY_POLICY[lang];

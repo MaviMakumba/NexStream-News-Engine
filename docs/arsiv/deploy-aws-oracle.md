@@ -135,7 +135,7 @@ dışarıdan erişilebilir olmaz.
 ## 2-AWS. AWS EC2 köprü sunucusu (Oracle kapasitesi yoksa bunu kullan)
 
 28 Temmuz 2026'da fiilen kurulan yol. Kurulmuş kaynak: instance
-`i-0608c897a3d8ca3f3`, Elastic IP `63.178.59.10`, domain
+`<instance-id>`, Elastic IP `<eski-sunucu-ip>`, domain
 `nexstreamnewsengine.duckdns.org`, bölge `eu-central-1a`.
 
 Sıfırdan kuracaksan dört tuzağı önceden bil:
@@ -161,10 +161,10 @@ Sıfırdan kuracaksan dört tuzağı önceden bil:
 durur; EBS + Elastic IP devam eder, ~$10/ay).
 
 ```bash
-aws ec2 describe-instances --instance-ids i-0608c897a3d8ca3f3 --region eu-central-1 \
+aws ec2 describe-instances --instance-ids <instance-id> --region eu-central-1 \
   --query "Reservations[0].Instances[0].State.Name" --output text
-aws ec2 start-instances --instance-ids i-0608c897a3d8ca3f3 --region eu-central-1
-aws ec2 stop-instances  --instance-ids i-0608c897a3d8ca3f3 --region eu-central-1
+aws ec2 start-instances --instance-ids <instance-id> --region eu-central-1
+aws ec2 stop-instances  --instance-ids <instance-id> --region eu-central-1
 ```
 
 AWS'te §4'teki Oracle VCN Security List'in karşılığı **Security Group**'tur:
@@ -187,14 +187,14 @@ aws ssm describe-instance-information --region eu-central-1 \
   --query "InstanceInformationList[*].{Id:InstanceId,Ping:PingStatus}"
 
 # Komut çalıştır
-aws ssm send-command --instance-ids i-0608c897a3d8ca3f3 --region eu-central-1 \
+aws ssm send-command --instance-ids <instance-id> --region eu-central-1 \
   --document-name "AWS-RunShellScript" \
   --parameters 'commands=["export HOME=/root","cd /home/ubuntu/NexStream-News-Engine","docker compose -f docker-compose.prod.yml ps"]' \
   --query "Command.CommandId" --output text
 
 # Çıktıyı al
 aws ssm get-command-invocation --command-id <ID> \
-  --instance-id i-0608c897a3d8ca3f3 --region eu-central-1 \
+  --instance-id <instance-id> --region eu-central-1 \
   --query "StandardOutputContent" --output text
 ```
 

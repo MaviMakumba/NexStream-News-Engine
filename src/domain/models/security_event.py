@@ -1,10 +1,8 @@
-"""Güvenlik günlüğü (security audit trail) domain modeli — 13 Eylül 2026.
+"""Güvenlik günlüğü (security audit trail) domain modeli.
 
-12 Eylül olayının dersi: DB'de `users.created_at`, nginx logunda IP vardı ama
-ikisi kalıcı olarak bağlı değildi — "bu hesabı açan gerçekten şu IP miydi?"
-sorusu saniye eşleştirerek cevaplandı. Bu model olayı, kaynağı (IP, user-agent),
-hedefi (e-posta/kullanıcı) ve nginx'in `request_id`'sini TEK satırda tutar;
-nginx access log ↔ app log ↔ bu tablo aynı `request_id` ile birbirine bağlanır.
+Olayı, kaynağı (IP, user-agent), hedefi (e-posta/kullanıcı) ve nginx'in
+`request_id`'sini TEK satırda tutar; nginx access log ↔ app log ↔ bu tablo aynı
+`request_id` ile birbirine bağlanır.
 
 Tek tablo, `category` ile bölümlenmiş (auth/access/abuse/admin): yeni bir olay
 tipi eklemek = `EventType`'a bir sabit, şema değişmez. Kişisel veri içerir
@@ -42,7 +40,7 @@ class EventType:
     API_KEY_REVOKED = "api_key_revoked"
     # abuse
     RATE_LIMITED = "rate_limited"
-    # abuse (29 Eyl 2026, #30 denetimi): başarısız TOKEN denemeleri — brute-force/probe sinyali.
+    # abuse: başarısız TOKEN denemeleri — brute-force/probe sinyali.
     # Token DEĞERİ asla günlüğe girmez.
     EMAIL_VERIFY_FAILED = "email_verify_failed"
     PASSWORD_RESET_FAILED = "password_reset_failed"

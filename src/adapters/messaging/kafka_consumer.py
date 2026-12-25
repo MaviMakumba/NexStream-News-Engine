@@ -131,8 +131,7 @@ async def analysis_loop():
 async def _wait_for_batch(loop) -> None:
     """Tam parti birikene ya da azami bekleme dolana dek bekler.
 
-    Tek uzun uyku kullanılmaz: başta 2 haberlik partiden sonra uyuyan döngü, arkasından
-    gelen 370 haberi 18 dakika görmemişti (24 Ara 2026)."""
+    Tek uzun uyku kullanılmaz: uykudayken gelen yüzlerce haber beklemede kalırdı."""
     waited = settings.groq_request_interval_seconds
     await asyncio.sleep(waited)
     while waited < settings.analysis_max_wait_seconds:
@@ -164,9 +163,8 @@ def _build_consumer() -> AIOKafkaConsumer:
         bootstrap_servers=settings.kafka_bootstrap_servers,
         group_id="news_workers_group",
         auto_offset_reset="earliest",
-        # Tek bir kaynak Groq rate-limit beklemeleriyle 10+ dk sürebiliyor;
-        # varsayılan 5 dk'lık poll aralığı worker'ı her mesajda gruptan
-        # attırıyordu (28 Eyl 2026, rpk: STATE Empty / MEMBERS 0).
+        # Tek bir kaynak 10+ dk sürebilir; varsayılan 5 dk'lık poll aralığı worker'ı
+        # her mesajda gruptan attırıyordu.
         max_poll_interval_ms=60 * 60 * 1000,
     )
 
@@ -231,15 +229,8 @@ async def consume():
 
 
 if __name__ == "__main__":
-    # v2.1.1 (18 Ağu 2026): worker'ın kendi HTTP sunucusu yoktu (kafka_consumer
-    # ASGI değil, düz bir Python script) — `articles_processed_total` gibi asıl
-    # pipeline sayaçları BURADA artıyor ama Prometheus SADECE app:8000/metrics'i
-    # tarıyordu, worker'ın sayaçlarına HİÇ erişemiyordu. Bu, bugün eklenen
-    # "1 saattir yeni haber işlenmedi" alert kuralının ilk kez tetiklenmesiyle
-    # (yanlış pozitif — DatasourceNoData) bulundu: metrik prod'da HİÇ VERİ
-    # ÜRETMEMİŞ, muhtemelen v1.6'dan beri. prometheus_client'ın kendi hafif
-    # HTTP sunucusu (uvicorn/FastAPI gerekmez) 9100'de açılıyor; prometheus.yml
-    # yeni bir scrape job'u ile tarıyor.
+    # Worker'ın kendi HTTP sunucusu yok, pipeline sayaçları ise BURADA artıyor:
+    # prometheus_client'ın hafif sunucusu 9100'de açılır, prometheus.yml onu tarar.
     from prometheus_client import start_http_server
     start_http_server(9100)
     asyncio.run(consume())

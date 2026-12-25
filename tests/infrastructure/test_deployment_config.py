@@ -1,14 +1,5 @@
-"""Docker Compose deployment config regression testleri.
-
-10 Eylül 2026'da keşfedildi: `docker-compose.prod.yml`'deki scheduler
-servisinin `SCRAPE_SOURCES` env var'ı hardcoded ve 6 kaynak eksikti
-(Anadolu Ajansı, AA Ekonomi, Guardian Tech, TechCrunch, Hacker News,
-The Verge) — bu kaynaklar prod'da scheduler tarafından HİÇ tetiklenmiyordu.
-Bu test, prod compose'daki kaynak listesinin `settings.py`'deki kanonik
-17-kaynak varsayılanıyla (dev compose'un da kullandığı) senkron kalmasını
-garanti eder — gelecekte yeni bir kaynak eklenip sadece dev'e/settings.py'a
-yazılıp prod compose'un unutulması durumunu yakalar.
-"""
+"""Compose dosyaları birbiriyle ve settings.py ile senkron kalır: kaynak listesi prod'da
+eksik kalırsa o kaynak hiç taranmaz."""
 
 import re
 import yaml
@@ -71,7 +62,6 @@ def test_prod_compose_passes_grafana_alert_email():
 
 def test_owner_email_not_in_tracked_docs():
     for path in (
-        "docs/arsiv/planlar/2026-07-31-owner-rolu-ve-gercek-email-gonderimi.md",
         "docs/superpowers/specs/2026-07-29-owner-rolu-ve-gercek-email-gonderimi-design.md",
     ):
         assert _OWNER_EMAIL_FRAGMENT not in _read(path), path

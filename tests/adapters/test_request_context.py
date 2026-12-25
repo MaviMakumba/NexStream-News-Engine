@@ -1,15 +1,7 @@
-"""İstek bağlamı: gerçek istemci IP'si + uçtan uca request_id (13 Eylül 2026).
+"""İstek bağlamı: gerçek istemci IP'si + uçtan uca request_id.
 
-Güven sınırı: prod'da app iç ağda, sadece nginx ulaşıyor; nginx `X-Real-IP`'yi
-kendi `$remote_addr`'ından (Cloudflare düzeltmesi geçmiş) yazıp istemcinin
-gönderdiğini EZİYOR, `X-Request-ID`'yi de kendi `$request_id`'sinden basıyor.
-Bu yüzden app bu iki header'a güvenebilir; header yoksa (dev, doğrudan 8000)
-bağlantı adresine / kendi ürettiği id'ye düşer.
-
-Bulgu (13 Eyl): uvicorn `--proxy-headers`/`--forwarded-allow-ips` ile
-başlatılmıyor → `request.client.host` prod'da NGINX'in iç IP'si; slowapi
-`get_remote_address` ile TÜM ziyaretçileri tek kovada sayıyordu. `client_ip`
-artık limiter'ın da anahtarı.
+nginx `X-Real-IP` ve `X-Request-ID`'yi kendi değeriyle ezer, app bu yüzden onlara güvenir;
+header yoksa (dev) bağlantı adresine / kendi ürettiği id'ye düşer.
 """
 
 from types import SimpleNamespace

@@ -1,18 +1,8 @@
 """SavedArticleRepository testleri — gerçek in-memory SQLite (bkz. test_news_repository.py deseni)."""
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from src.infrastructure.config.database import Base
 from src.adapters.repositories.saved_article_repository import SavedArticleRepository
 from src.adapters.repositories.orm_models import SavedArticleORM
-
-
-def make_session():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
-    Session = sessionmaker(bind=engine)
-    return Session()
+from tests.support import make_session
 
 
 def test_save_adds_row():
@@ -55,15 +45,6 @@ def test_unsave_returns_false_when_not_saved():
     assert repo.unsave(user_id=1, article_id=42) is False
 
 
-def test_is_saved_reflects_state():
-    db = make_session()
-    repo = SavedArticleRepository(db)
-
-    assert repo.is_saved(user_id=1, article_id=42) is False
-    repo.save(user_id=1, article_id=42)
-    assert repo.is_saved(user_id=1, article_id=42) is True
-
-
 def test_list_saved_article_ids_most_recent_first():
     db = make_session()
     repo = SavedArticleRepository(db)
@@ -82,16 +63,3 @@ def test_list_saved_article_ids_scoped_to_user():
     repo.save(user_id=2, article_id=100)
 
     assert repo.list_saved_article_ids(user_id=1) == [99]
-
-
-def test_delete_for_user_removes_all_rows():
-    db = make_session()
-    repo = SavedArticleRepository(db)
-    repo.save(user_id=1, article_id=1)
-    repo.save(user_id=1, article_id=2)
-    repo.save(user_id=2, article_id=3)
-
-    repo.delete_for_user(1)
-
-    assert repo.list_saved_article_ids(user_id=1) == []
-    assert repo.list_saved_article_ids(user_id=2) == [3]

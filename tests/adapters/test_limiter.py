@@ -1,11 +1,5 @@
-"""slowapi limiter storage seçimi — 19 Ağu 2026 güvenlik denetiminde bulundu:
-prod `uvicorn --workers 2` ile çalışıyor ama limiter'ın storage_uri'si hiç
-set edilmemişti → slowapi'nin varsayılan in-memory sayacı her worker'da AYRI
-tutulur, yani kodda "15/minute" yazsa da canlıda fiilen ~2x'e kadar gevşiyordu
-(gerçek istekle doğrulandı: art arda 18 login denemesi hiç 429 almadı).
-REDIS_URL zaten prod'da dolu (cache için) — limiter'ın da onu paylaşması
-worker'lar arası tutarlı bir sayaç sağlar.
-"""
+"""Limiter sayacı Redis'te tutulur: prod'da 2 worker var, in-memory sayaç limiti
+fiilen ikiye katlar."""
 
 from src.adapters.api.limiter import _limiter_storage_uri
 

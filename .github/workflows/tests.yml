@@ -223,8 +223,9 @@ jobs:
     name: Deploy to production (SSH)
     runs-on: ubuntu-latest
     needs: [test, frontend, build-images]
-    # DEPLOY_HOST boşken (sunucu yok) iş ATLANIR, main kırmızıya dönmez.
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.DEPLOY_HOST != ''
+    # DEPLOY_ENABLED yoksa (sunucu yok) iş ATLANIR, main kırmızıya dönmez. Adres bilerek
+    # secret: Actions logları herkese açık, repo değişkenleri orada maskelenmez.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
     environment: production
     timeout-minutes: 25
     # Yeni deploy öncekini BEKLER; yarım kalan bir `docker compose up` asla iptal
@@ -241,8 +242,8 @@ jobs:
       - name: Deploy over SSH
         env:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
-          TARGET: ${{ vars.DEPLOY_USER || 'ubuntu' }}@${{ vars.DEPLOY_HOST }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          TARGET: ${{ vars.DEPLOY_USER || 'ubuntu' }}@${{ secrets.DEPLOY_HOST }}
           IMAGE_TAG: ${{ github.sha }}
         run: |
           set -euo pipefail

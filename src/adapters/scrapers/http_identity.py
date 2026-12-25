@@ -1,8 +1,7 @@
 """Dış sitelere giden tüm HTTP istemcilerinin paylaştığı tarayıcı kimliği.
 
-Bare "Mozilla/5.0" klasik bot imzasıdır — gerçek tarayıcılar hiçbir zaman tek başına
-göndermez; AA'nın WAF'ı bunu TLS seviyesinde reddediyordu (9 Eylül 2026). RSS çekicisi ve
-makale metni çekicisi AYNI sabiti kullanır ki UA bir yerde güncellenip ötekinde unutulmasın.
+Çıplak "Mozilla/5.0" bilinen bir bot imzasıdır, bazı WAF'lar (ör. AA) reddeder. RSS ve
+makale çekicisi AYNI sabiti kullanır.
 """
 
 BROWSER_USER_AGENT = (
@@ -10,6 +9,6 @@ BROWSER_USER_AGENT = (
     "(KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
 )
 
-# Bazı RSS sunucuları bulut IP'sinden gelen TARAYICI kimliğini reddeder (Guardian 403,
-# CoinDesk 429) ama sıradan bir RSS okuyucuyu kabul eder (24 Ara 2026, prod'da ölçüldü).
+# Bazı RSS sunucuları (Guardian, CoinDesk) bulut IP'sinden gelen TARAYICI kimliğini
+# reddeder ama sıradan bir RSS okuyucuyu kabul eder.
 FEED_READER_USER_AGENT = "RSSReader/1.0"

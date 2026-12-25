@@ -1,11 +1,5 @@
 """/subscriptions endpoint testleri.
 
-12 Eylül 2026 güvenlik turu: bülten uçları daha önce tamamen kimliksizdi —
-herkes herkesin adına abone olabiliyor (canlıda denendi: site sahibinin
-adresine "BaskaBiriBunuYazdi" anahtar kelimesiyle abonelik açıldı), herkes
-herkesi çıkarabiliyor, DELETE'in 200/404 farkı hangi adresin abone olduğunu
-ifşa ediyordu. Yeni kurallar:
-
     POST /subscriptions/           → X-API-Key VEYA e-postası body'dekiyle
                                      eşleşen, e-postası DOĞRULANMIŞ oturum
     DELETE /subscriptions/{email}  → X-API-Key VEYA e-postası eşleşen oturum
@@ -44,11 +38,6 @@ def _override(app_client, mock_repo, user=None):
     app_client.app.dependency_overrides[get_optional_user] = lambda: user
 
 
-def _clear(app_client):
-    app_client.app.dependency_overrides.pop(_get_repo, None)
-    app_client.app.dependency_overrides.pop(get_optional_user, None)
-
-
 def _post_subscribe(app_client, email="test@example.com", **headers):
     with patch("src.adapters.api.routers.subscription_router.get_email_adapter") as mock_email:
         mock_email.return_value.send_welcome.return_value = True
@@ -62,10 +51,7 @@ def _post_subscribe(app_client, email="test@example.com", **headers):
 def test_subscribe_anonymous_is_rejected(app_client):
     mock_repo = _mock_repo()
     _override(app_client, mock_repo, user=None)
-    try:
-        r = _post_subscribe(app_client)
-    finally:
-        _clear(app_client)
+    r = _post_subscribe(app_client)
     assert r.status_code == 401
     mock_repo.save_subscriber.assert_not_called()
 
@@ -73,10 +59,7 @@ def test_subscribe_anonymous_is_rejected(app_client):
 def test_subscribe_own_verified_email_creates_subscriber(app_client):
     mock_repo = _mock_repo()
     _override(app_client, mock_repo, user=_make_user())
-    try:
-        r = _post_subscribe(app_client)
-    finally:
-        _clear(app_client)
+    r = _post_subscribe(app_client)
     assert r.status_code == 201
     assert r.json()["email"] == "test@example.com"
     mock_repo.save_subscriber.assert_called_once()
@@ -85,10 +68,7 @@ def test_subscribe_own_verified_email_creates_subscriber(app_client):
 def test_subscribe_email_match_is_case_insensitive(app_client):
     mock_repo = _mock_repo()
     _override(app_client, mock_repo, user=_make_user(email="Test@Example.com"))
-    try:
-        r = _post_subscribe(app_client, email="test@example.com")
-    finally:
-        _clear(app_client)
+    r = _post_subscribe(app_client, email="test@example.com")
     assert r.status_code == 201
 
 
@@ -96,10 +76,7 @@ def test_subscribe_someone_elses_email_is_forbidden(app_client):
     """Canlıda görülen istismar: site sahibinin adresine başkası abonelik açtı."""
     mock_repo = _mock_repo()
     _override(app_client, mock_repo, user=_make_user(email="attacker@example.com"))
-    try:
-        r = _post_subscribe(app_client, email="victim@example.com")
-    finally:
-        _clear(app_client)
+    r = _post_subscribe(app_client, email="victim@example.com")
     assert r.status_code == 403
     mock_repo.save_subscriber.assert_not_called()
 
@@ -109,10 +86,7 @@ def test_subscribe_requires_verified_email(app_client):
     kurbanın adresiyle hesap açıp günlük digest spam'i başlatmak mümkün olurdu."""
     mock_repo = _mock_repo()
     _override(app_client, mock_repo, user=_make_user(verified=False))
-    try:
-        r = _post_subscribe(app_client)
-    finally:
-        _clear(app_client)
+    r = _post_subscribe(app_client)
     assert r.status_code == 403
     assert "doğrula" in r.json()["detail"].lower() or "verify" in r.json()["detail"].lower()
     mock_repo.save_subscriber.assert_not_called()
@@ -122,30 +96,21 @@ def test_subscribe_owner_is_exempt_from_verification(app_client):
     """Owner diğer doğrulama kapılarından (banner, checkout) muaf — burada da."""
     mock_repo = _mock_repo()
     _override(app_client, mock_repo, user=_make_user(verified=False, role=UserRole.OWNER))
-    try:
-        r = _post_subscribe(app_client)
-    finally:
-        _clear(app_client)
+    r = _post_subscribe(app_client)
     assert r.status_code == 201
 
 
 def test_subscribe_with_api_key_allows_any_email(app_client):
     mock_repo = _mock_repo()
     _override(app_client, mock_repo, user=None)
-    try:
-        r = _post_subscribe(app_client, email="anyone@example.com", **API_KEY_HEADERS)
-    finally:
-        _clear(app_client)
+    r = _post_subscribe(app_client, email="anyone@example.com", **API_KEY_HEADERS)
     assert r.status_code == 201
 
 
 def test_subscribe_rejects_invalid_frequency(app_client):
     mock_repo = _mock_repo()
     _override(app_client, mock_repo, user=_make_user(email="x@y.com"))
-    try:
-        r = app_client.post("/subscriptions/", json={"email": "x@y.com", "frequency": "weekly"})
-    finally:
-        _clear(app_client)
+    r = app_client.post("/subscriptions/", json={"email": "x@y.com", "frequency": "weekly"})
     assert r.status_code == 400
 
 
@@ -154,10 +119,7 @@ def test_subscribe_rejects_invalid_frequency(app_client):
 def test_unsubscribe_anonymous_is_rejected(app_client):
     mock_repo = _mock_repo()
     _override(app_client, mock_repo, user=None)
-    try:
-        r = app_client.delete("/subscriptions/test@example.com")
-    finally:
-        _clear(app_client)
+    r = app_client.delete("/subscriptions/test@example.com")
     assert r.status_code == 401
     mock_repo.deactivate.assert_not_called()
 
@@ -165,10 +127,7 @@ def test_unsubscribe_anonymous_is_rejected(app_client):
 def test_unsubscribe_own_email_deactivates(app_client):
     mock_repo = _mock_repo()
     _override(app_client, mock_repo, user=_make_user())
-    try:
-        r = app_client.delete("/subscriptions/test@example.com")
-    finally:
-        _clear(app_client)
+    r = app_client.delete("/subscriptions/test@example.com")
     assert r.status_code == 200
     mock_repo.deactivate.assert_called_once_with("test@example.com")
 
@@ -176,10 +135,7 @@ def test_unsubscribe_own_email_deactivates(app_client):
 def test_unsubscribe_someone_elses_email_is_forbidden(app_client):
     mock_repo = _mock_repo()
     _override(app_client, mock_repo, user=_make_user(email="attacker@example.com"))
-    try:
-        r = app_client.delete("/subscriptions/victim@example.com")
-    finally:
-        _clear(app_client)
+    r = app_client.delete("/subscriptions/victim@example.com")
     assert r.status_code == 403
     mock_repo.deactivate.assert_not_called()
 
@@ -187,10 +143,7 @@ def test_unsubscribe_someone_elses_email_is_forbidden(app_client):
 def test_unsubscribe_with_api_key_works_for_any_email(app_client):
     mock_repo = _mock_repo()
     _override(app_client, mock_repo, user=None)
-    try:
-        r = app_client.delete("/subscriptions/anyone@example.com", headers=API_KEY_HEADERS)
-    finally:
-        _clear(app_client)
+    r = app_client.delete("/subscriptions/anyone@example.com", headers=API_KEY_HEADERS)
     assert r.status_code == 200
 
 
@@ -198,10 +151,7 @@ def test_unsubscribe_404_when_not_found(app_client):
     mock_repo = _mock_repo()
     mock_repo.deactivate.return_value = False
     _override(app_client, mock_repo, user=_make_user(email="missing@example.com"))
-    try:
-        r = app_client.delete("/subscriptions/missing@example.com")
-    finally:
-        _clear(app_client)
+    r = app_client.delete("/subscriptions/missing@example.com")
     assert r.status_code == 404
 
 
@@ -215,10 +165,7 @@ def _link(email, token=None, lang="TR"):
 def test_unsubscribe_via_link_deactivates_and_returns_html(app_client):
     mock_repo = _mock_repo()
     _override(app_client, mock_repo)
-    try:
-        r = app_client.get(_link("test@example.com", lang="TR"))
-    finally:
-        _clear(app_client)
+    r = app_client.get(_link("test@example.com", lang="TR"))
     assert r.status_code == 200
     assert "text/html" in r.headers["content-type"]
     assert "iptal edildi" in r.text.lower()
@@ -228,10 +175,7 @@ def test_unsubscribe_via_link_deactivates_and_returns_html(app_client):
 def test_unsubscribe_via_link_english(app_client):
     mock_repo = _mock_repo()
     _override(app_client, mock_repo)
-    try:
-        r = app_client.get(_link("test@example.com", lang="EN"))
-    finally:
-        _clear(app_client)
+    r = app_client.get(_link("test@example.com", lang="EN"))
     assert r.status_code == 200
     assert "unsubscribed" in r.text.lower()
 
@@ -242,10 +186,7 @@ def test_unsubscribe_via_link_without_token_does_nothing(app_client):
     tıklanıyor) ama 'bulunamadı' mesajı gösterir."""
     mock_repo = _mock_repo()
     _override(app_client, mock_repo)
-    try:
-        r = app_client.get("/subscriptions/unsubscribe?email=test@example.com&lang=TR")
-    finally:
-        _clear(app_client)
+    r = app_client.get("/subscriptions/unsubscribe?email=test@example.com&lang=TR")
     assert r.status_code == 200
     assert "bulunamadı" in r.text.lower()
     mock_repo.deactivate.assert_not_called()
@@ -254,10 +195,7 @@ def test_unsubscribe_via_link_without_token_does_nothing(app_client):
 def test_unsubscribe_via_link_with_wrong_token_does_nothing(app_client):
     mock_repo = _mock_repo()
     _override(app_client, mock_repo)
-    try:
-        r = app_client.get(_link("test@example.com", token=make_unsubscribe_token("other@example.com")))
-    finally:
-        _clear(app_client)
+    r = app_client.get(_link("test@example.com", token=make_unsubscribe_token("other@example.com")))
     assert r.status_code == 200
     mock_repo.deactivate.assert_not_called()
 
@@ -267,10 +205,7 @@ def test_unsubscribe_via_link_not_found_still_returns_200_with_message(app_clien
     mock_repo = _mock_repo()
     mock_repo.deactivate.return_value = False
     _override(app_client, mock_repo)
-    try:
-        r = app_client.get(_link("missing@example.com"))
-    finally:
-        _clear(app_client)
+    r = app_client.get(_link("missing@example.com"))
     assert r.status_code == 200
     assert "bulunamadı" in r.text.lower()
 
@@ -279,10 +214,7 @@ def test_unsubscribe_link_route_does_not_collide_with_email_param_route(app_clie
     """'/unsubscribe' bir e-posta adresi olarak yorumlanmamalı (route sırası önemli)."""
     mock_repo = _mock_repo()
     _override(app_client, mock_repo)
-    try:
-        r = app_client.get(_link("test@example.com"))
-    finally:
-        _clear(app_client)
+    r = app_client.get(_link("test@example.com"))
     assert r.status_code == 200
     mock_repo.deactivate.assert_called_once_with("test@example.com")
     mock_repo.get_by_email.assert_not_called()
@@ -303,9 +235,6 @@ def test_get_subscription_requires_api_key(app_client):
 def test_unsubscribe_link_with_non_ascii_token_is_not_a_500(app_client):
     mock_repo = _mock_repo()
     _override(app_client, mock_repo, user=None)
-    try:
-        r = app_client.get("/subscriptions/unsubscribe?email=test@example.com&token=%C3%A7ok%E2%80%AE")
-    finally:
-        _clear(app_client)
+    r = app_client.get("/subscriptions/unsubscribe?email=test@example.com&token=%C3%A7ok%E2%80%AE")
     assert r.status_code == 200
     mock_repo.deactivate.assert_not_called()

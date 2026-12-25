@@ -127,11 +127,7 @@ def test_v1_route_works_when_tier_limit_not_exceeded(app_client):
     mock_service.list_news_paginated.return_value = []
     app_client.app.dependency_overrides[get_news_service] = lambda: mock_service
     app_client.app.dependency_overrides[check_tier_limit] = lambda: None  # anonymous
-    try:
-        resp = app_client.get("/api/v1/news")
-    finally:
-        app_client.app.dependency_overrides.pop(get_news_service, None)
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    resp = app_client.get("/api/v1/news")
     assert resp.status_code == 200
 
 
@@ -140,8 +136,5 @@ def test_v1_route_blocked_when_tier_limit_exceeded(app_client):
         raise HTTPException(status_code=429, detail="Daily API limit reached (100 req/day)")
 
     app_client.app.dependency_overrides[check_tier_limit] = _raise_limit
-    try:
-        resp = app_client.get("/api/v1/news")
-    finally:
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    resp = app_client.get("/api/v1/news")
     assert resp.status_code == 429

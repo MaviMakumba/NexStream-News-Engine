@@ -1,11 +1,5 @@
-"""Prod nginx yapılandırması regresyon testleri.
-
-12 Eylül 2026 güvenlik turu: `/api/metrics` (Prometheus metrikleri — endpoint
-listesi, istek sayıları, Groq token sayacı) genel `/api/` proxy bloğu üzerinden
-herkese açıktı; canlıda bir "güvenlik araştırmacısı" okudu. Prometheus metrikleri
-Docker iç ağından (`app:8000/metrics`) topluyor, nginx üzerinden hiç geçmiyor —
-dışarıya kapatmak hiçbir şeyi bozmaz.
-"""
+"""Prod nginx yapılandırması regresyon testleri. `/api/metrics` dışarıya kapalı:
+Prometheus metrikleri Docker iç ağından toplar."""
 
 import re
 

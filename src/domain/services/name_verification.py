@@ -1,4 +1,4 @@
-"""Cevaptaki özel isimleri kanıttaki yazımla doğrular (RAG, 7 Eki 2026 canlı bulgu).
+"""Cevaptaki özel isimleri kanıttaki yazımla doğrular.
 
 Model, kanıtta doğru yazılmış bir ismi bozabiliyor (Osimhen → "Osimren"/"Osimiren"). Burada
 kanıtta AYNEN geçmeyen ama kanıttaki büyük harfli bir kelimenin 1-2 harf farkıyla yazılmış
@@ -6,8 +6,8 @@ hâli olan isimler kanıttaki yazıma çevrilir. Yanlış düzeltme eksik düzel
 yüzden her belirsizlikte (kısa kelime, soruda geçen yazım, eşit uzaklıkta birden çok aday,
 kanıtta küçük harfle geçen sıradan kelime) metne DOKUNULMAZ.
 
-Saf fonksiyon: dış bağımlılık yok. Yalnız yazım hatasını yakalar; modelin tamamen farklı bir
-isim uydurmasını (Icardi yerine Mertens) yakalamaz.
+Yalnız yazım hatasını yakalar; modelin tamamen farklı bir isim uydurmasını (Icardi yerine
+Mertens) yakalamaz.
 """
 
 import re

@@ -102,11 +102,8 @@ _BLANK_LINES_RE = re.compile(r"\n{3,}")
 def _html_to_text(rendered_html: str) -> str:
     """Gönderilen HTML gövdesinden kaba bir plain-text alternatifi türetir.
 
-    Gerçek bir render motoru değil — sadece multipart/alternative'in bir
-    text/plain kısmı olmasını sağlamak için (SMTP'de HTML-only gövde yaygın
-    bir spam sinyali; 18 Ağu 2026'da doğrulama maili kendi gönderenin
-    Gmail'inde bile spam'e düşünce bulundu, bkz. CLAUDE.md). Blok elemanlarını
-    satır sonuna çevirip etiketleri atar, HTML entity'lerini çözer.
+    HTML-only gövde yaygın bir spam sinyalidir. Blok elemanlarını satır sonuna çevirip
+    etiketleri atar, HTML entity'lerini çözer; gerçek bir render motoru değil.
     """
     text = re.sub(r"(?i)</(p|div|tr|h[1-6])>", "\n", rendered_html)
     text = re.sub(r"(?i)<br\s*/?>", "\n", text)
@@ -129,8 +126,8 @@ def _topic_label(topic: str, language: str) -> str:
 
 
 def _unsubscribe_url(email: str, language: str) -> str:
-    # `token`: adrese bağlı HMAC imzası (12 Eyl 2026) — link olmadan, sadece
-    # adresi bilerek başkasını abonelikten çıkarmak mümkün olmasın.
+    # `token`: adrese bağlı HMAC imzası — yalnız adresi bilerek başkasını abonelikten
+    # çıkarmak mümkün olmasın.
     token = make_unsubscribe_token(email)
     return (
         f"{settings.api_base_url}/subscriptions/unsubscribe"
@@ -139,17 +136,11 @@ def _unsubscribe_url(email: str, language: str) -> str:
 
 
 def _brand_shell(body: str, language: str, unsubscribe_for: Optional[str] = None) -> str:
-    """Kullanıcıya-görünen TÜM maillerin paylaştığı marka kabuğu (18 Eylül 2026,
-    kullanıcı geri bildirimi: "bülten mailleri gibi maillerden mailin içine
-    mail aboneliğini iptal etme, siteye direkt gitme gibi işe yarar linkler
-    koyabiliriz... atılan bülten, şifre yenileme, anlık gibi maillerin içeriği
-    eski ve sade kaldı"). Eskiden her şablon kendi <html>/<body>'sini ayrı ayrı
-    açıyordu — eski mavi (#1a73e8), link'siz, marka kimliği yok. Artık hepsi
-    aynı NexStream başlığı (siteye link) + footer'da her zaman "Siteye git" +
-    (sadece toplu/abonelik maillerinde — digest/alert) "Aboneliği iptal et"
-    paylaşıyor. Renkler CSS var() DEĞİL, düz hex — e-posta istemcileri custom
-    property okumaz, `frontend/app/globals.css`'teki Day teması paletiyle
-    (18 Eylül anasayfa yenilemesi) elle senkron tutulmalı.
+    """Kullanıcıya görünen TÜM maillerin paylaştığı marka kabuğu: başlık + "Siteye git"
+    footer'ı; toplu maillerde (digest/alert) ayrıca "Aboneliği iptal et".
+
+    Renkler düz hex: e-posta istemcileri CSS var() okumaz. `frontend/app/globals.css`'teki
+    Day paletiyle elle senkron tutulmalı.
     """
     site_url = settings.frontend_url
     footer_links = f"<a href='{site_url}' style='color:#8a8477;text-decoration:underline'>{_t(language, 'visit_site')}</a>"
@@ -265,9 +256,8 @@ def _contact_subject(category: str, language: str) -> str:
 
 
 def _contact_message_html(name: str, from_email: str, category: str, message: str, language: str) -> str:
-    """/contact formundan gelen gövde — TAMAMEN dış kaynaklı (kayıtsız ziyaretçi
-    girdisi), digest'teki haber başlığı/özeti kadar güvenilmez; hepsi
-    html.escape()'ten geçmeli (bkz. CLAUDE.md v1.17 güvenlik notu)."""
+    """/contact formundan gelen gövde — TAMAMEN dış kaynaklı, hepsi html.escape()'ten
+    geçmeli."""
     category_key = "contact_category_takedown" if category == "takedown" else "contact_category_general"
     from_label, category_label = _t(language, "contact_from_label"), _t(language, "contact_category_label")
     safe_name = html.escape(name) if name else "—"
@@ -334,15 +324,10 @@ class _HtmlEmailAdapter(EmailPort):
         raise NotImplementedError
 
     def _list_unsubscribe_headers(self, to: str, language: str) -> dict:
-        """RFC 2369 List-Unsubscribe header'ı — toplu/bildirim maillerine has.
+        """RFC 2369 List-Unsubscribe header'ı — yalnız digest+alert'te.
 
-        Transactional maillerde (welcome/reset/verification) KULLANILMAZ, sadece
-        digest+alert'te — Gmail/Outlook bu header'ı bulk-sender sinyali olarak
-        okur, Promotions/Updates sekmesine yönlendirmeye ve spam skorunu
-        düşürmeye yardımcı olur (2 Eyl 2026, kullanıcı bulgusu: bildirimler
-        Primary'ye düşüyordu — kök neden SMTP'nin kişisel Gmail hesabından
-        gönderilmesiydi, bkz. CLAUDE.md/roadmap madde 5, ama bu header ücretsiz
-        ek bir sinyal, hangi sağlayıcı kullanılırsa kullanılsın faydalı).
+        Gmail/Outlook bunu toplu gönderim sinyali sayar (Promotions/Updates sekmesi, daha
+        düşük spam skoru). Transactional maillerde (welcome/reset/verification) KULLANILMAZ.
         """
         return {"List-Unsubscribe": f"<{_unsubscribe_url(to, language)}>"}
 

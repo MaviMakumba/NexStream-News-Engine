@@ -246,10 +246,9 @@ def ask_question_v1(
     user: Optional[User] = Depends(check_tier_limit),
     service: NewsService = Depends(get_news_service),
 ):
-    """RAG tabanlı soru-cevap (roadmap #13) — kanıta dayalı, kanıt kapısı
-    deterministik kodda çözülür, soru başına en fazla 1 Groq çağrısı (kanıt
-    yoksa 0). Pro+ özelliği — her çağrı paylaşılan Groq kotasını tüketir,
-    bu yüzden get_related'ın 60/minute'undan daha sıkı bir rate limit alır."""
+    """RAG tabanlı soru-cevap (Pro+): soru başına en fazla 1 Groq çağrısı, kanıt
+    yoksa 0. Paylaşılan Groq kotasını tükettiği için rate limit'i diğer uçlardan
+    sıkıdır."""
     if not user or not tier_at_least(user_effective_tier(user), UserTier.PRO):
         raise HTTPException(
             status_code=403,

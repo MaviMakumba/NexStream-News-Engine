@@ -1,20 +1,10 @@
 """src/adapters/analysis/groq_query_expander.py
 
-Groq tabanlı sorgu genişletme adapter'ı — arama sorgusuyla ilişkili ek
-terimler üretir ("istanbul" → ilçeleri, "futbol" → büyük takımlar).
+Groq tabanlı sorgu genişletme adapter'ı — arama sorgusuyla ilişkili ek terimler
+üretir ("istanbul" → ilçeleri, "futbol" → büyük takımlar).
 
-Spike'ta (20 Ağu 2026, bkz. spec) doğrulandı: "istanbul" için gerçek ilçe
-isimleri üretti (Fatih, Beyoğlu, Kadıköy...), 0.8sn. Her hata yolu
-(429/timeout/bozuk JSON/model kaldırılmış) boş liste ile sonuçlanır —
-arama ASLA bu adaptör yüzünden bozulmaz (projenin "Exception'ları yut,
-logla, fallback dön" kuralı).
-
-27 Ağu 2026'da canlı QA diagnostiğinde bulundu: GroqAnalyzer (worker, 17
-kaynak sürekli akış) ile AYNI modeli (openai/gpt-oss-20b) paylaşıyordu —
-GroqQuestionAnswerer için doğrulanan model-başına-ayrı-TPD-havuzu bilgisiyle
-(roadmap #23) `openai/gpt-oss-120b`'ye taşındı. Fail-open olduğu için
-paylaşımlı kota dolunca arama ASLA bozulmuyordu ama genişletme özelliği
-sessizce hep boş dönüyordu (canlıda art arda 6 sorguda 6'sı da 429).
+Fail-open: her hata yolu (429/timeout/bozuk JSON/kaldırılmış model) boş liste döner,
+arama ASLA bu adapter yüzünden bozulmaz.
 """
 
 import json
@@ -57,9 +47,8 @@ _MAX_TERMS = 6
 class GroqQueryExpander(QueryExpansionPort):
     def __init__(self):
         self.api_key = settings.groq_api_key
-        # GroqAnalyzer'dan (openai/gpt-oss-20b) BİLİNÇLİ olarak farklı — bkz.
-        # modül docstring'i "27 Ağu 2026" (GroqQuestionAnswerer'daki aynı
-        # düzeltmeyle tutarlı, ayrı bir TPD havuzu açar).
+        # Worker'ın modelinden BİLİNÇLİ olarak farklı: kota model başınadır, aynı
+        # modelde worker'ın sürekli yükü genişletmeyi hep boş bırakıyordu.
         self.model = "openai/gpt-oss-120b"
         self.api_url = "https://api.groq.com/openai/v1/chat/completions"
 

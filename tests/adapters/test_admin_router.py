@@ -66,16 +66,13 @@ def test_get_usage_stats_requires_api_key(app_client):
 def test_get_usage_stats_returns_list(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_usage_stats.return_value = [
-                {"user_id": 1, "endpoint": "/api/v1/news", "count": 42, "avg_ms": 120.5}
-            ]
-            MockRepo.return_value = repo
-            resp = app_client.get("/admin/usage", headers=_HEADERS)
-    finally:
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_usage_stats.return_value = [
+            {"user_id": 1, "endpoint": "/api/v1/news", "count": 42, "avg_ms": 120.5}
+        ]
+        MockRepo.return_value = repo
+        resp = app_client.get("/admin/usage", headers=_HEADERS)
 
     assert resp.status_code == 200
     data = resp.json()
@@ -86,14 +83,11 @@ def test_get_usage_stats_returns_list(app_client):
 def test_get_usage_stats_with_user_id_filter(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_usage_stats.return_value = []
-            MockRepo.return_value = repo
-            resp = app_client.get("/admin/usage?user_id=5&days=7", headers=_HEADERS)
-    finally:
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_usage_stats.return_value = []
+        MockRepo.return_value = repo
+        resp = app_client.get("/admin/usage?user_id=5&days=7", headers=_HEADERS)
 
     assert resp.status_code == 200
     repo.get_usage_stats.assert_called_once_with(user_id=5, days=7)
@@ -109,18 +103,15 @@ def test_list_users_requires_api_key(app_client):
 def test_list_users_returns_items_with_is_paying(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.list_users.return_value = [
-                _make_user(id=1, email="paying@test.com", tier=UserTier.PRO, stripe_customer_id="cus_123"),
-                _make_user(id=2, email="devmode@test.com", tier=UserTier.ENTERPRISE, stripe_customer_id=None),
-            ]
-            repo.count_users.return_value = 2
-            MockRepo.return_value = repo
-            resp = app_client.get("/admin/users", headers=_HEADERS)
-    finally:
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.list_users.return_value = [
+            _make_user(id=1, email="paying@test.com", tier=UserTier.PRO, stripe_customer_id="cus_123"),
+            _make_user(id=2, email="devmode@test.com", tier=UserTier.ENTERPRISE, stripe_customer_id=None),
+        ]
+        repo.count_users.return_value = 2
+        MockRepo.return_value = repo
+        resp = app_client.get("/admin/users", headers=_HEADERS)
 
     assert resp.status_code == 200
     data = resp.json()
@@ -138,19 +129,16 @@ def test_list_users_returns_email_verified_flag(app_client):
     ayrı bir alan olarak dönmeli."""
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            verified_user = _make_user(id=1, email="verified@test.com")
-            verified_user.email_verified = True
-            unverified_user = _make_user(id=2, email="unverified@test.com")
-            unverified_user.email_verified = False
-            repo.list_users.return_value = [verified_user, unverified_user]
-            repo.count_users.return_value = 2
-            MockRepo.return_value = repo
-            resp = app_client.get("/admin/users", headers=_HEADERS)
-    finally:
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        verified_user = _make_user(id=1, email="verified@test.com")
+        verified_user.email_verified = True
+        unverified_user = _make_user(id=2, email="unverified@test.com")
+        unverified_user.email_verified = False
+        repo.list_users.return_value = [verified_user, unverified_user]
+        repo.count_users.return_value = 2
+        MockRepo.return_value = repo
+        resp = app_client.get("/admin/users", headers=_HEADERS)
 
     assert resp.status_code == 200
     data = resp.json()
@@ -161,15 +149,12 @@ def test_list_users_returns_email_verified_flag(app_client):
 def test_list_users_passes_pagination_and_tier_filter(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.list_users.return_value = []
-            repo.count_users.return_value = 0
-            MockRepo.return_value = repo
-            resp = app_client.get("/admin/users?limit=10&offset=20&tier=pro", headers=_HEADERS)
-    finally:
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.list_users.return_value = []
+        repo.count_users.return_value = 0
+        MockRepo.return_value = repo
+        resp = app_client.get("/admin/users?limit=10&offset=20&tier=pro", headers=_HEADERS)
 
     assert resp.status_code == 200
     repo.list_users.assert_called_once_with(limit=10, offset=20, tier="pro")
@@ -187,10 +172,7 @@ def test_update_user_role_rejects_plain_user_actor(app_client):
     """
     plain_user = _make_user(id=1, role=UserRole.USER)
     app_client.app.dependency_overrides[get_optional_user] = lambda: plain_user
-    try:
-        resp = app_client.patch("/admin/users/2/role", json={"role": "user"})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
+    resp = app_client.patch("/admin/users/2/role", json={"role": "user"})
 
     assert resp.status_code == 403
 
@@ -201,16 +183,12 @@ def test_update_user_role_success(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_optional_user] = lambda: admin
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_by_id.return_value = target
-            repo.update_role.return_value = True
-            MockRepo.return_value = repo
-            resp = app_client.patch("/admin/users/2/role", json={"role": "moderator"})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_by_id.return_value = target
+        repo.update_role.return_value = True
+        MockRepo.return_value = repo
+        resp = app_client.patch("/admin/users/2/role", json={"role": "moderator"})
 
     assert resp.status_code == 200
     assert resp.json() == {"id": 2, "role": "moderator"}
@@ -220,10 +198,7 @@ def test_update_user_role_success(app_client):
 def test_update_user_role_rejects_invalid_role(app_client):
     admin = _make_user(id=1, role=UserRole.ADMIN)
     app_client.app.dependency_overrides[get_optional_user] = lambda: admin
-    try:
-        resp = app_client.patch("/admin/users/2/role", json={"role": "superuser"})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
+    resp = app_client.patch("/admin/users/2/role", json={"role": "superuser"})
 
     assert resp.status_code == 400
 
@@ -232,10 +207,7 @@ def test_update_user_role_rejects_self_change(app_client):
     """Kimse kendi rolünü kendisi değiştiremez (kilitlenmeyi önler)."""
     admin = _make_user(id=1, role=UserRole.ADMIN)
     app_client.app.dependency_overrides[get_optional_user] = lambda: admin
-    try:
-        resp = app_client.patch("/admin/users/1/role", json={"role": "moderator"})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
+    resp = app_client.patch("/admin/users/1/role", json={"role": "moderator"})
 
     assert resp.status_code == 400
 
@@ -245,15 +217,11 @@ def test_update_user_role_404_for_missing_user(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_optional_user] = lambda: admin
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_by_id.return_value = None
-            MockRepo.return_value = repo
-            resp = app_client.patch("/admin/users/999/role", json={"role": "admin"})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_by_id.return_value = None
+        MockRepo.return_value = repo
+        resp = app_client.patch("/admin/users/999/role", json={"role": "admin"})
 
     assert resp.status_code == 404
 
@@ -267,16 +235,12 @@ def test_moderator_can_promote_plain_user_to_moderator(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_optional_user] = lambda: moderator
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_by_id.return_value = _target(2, UserRole.USER)
-            repo.update_role.return_value = True
-            MockRepo.return_value = repo
-            resp = app_client.patch("/admin/users/2/role", json={"role": "moderator"})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_by_id.return_value = _target(2, UserRole.USER)
+        repo.update_role.return_value = True
+        MockRepo.return_value = repo
+        resp = app_client.patch("/admin/users/2/role", json={"role": "moderator"})
     assert resp.status_code == 200
 
 
@@ -285,15 +249,11 @@ def test_moderator_cannot_touch_another_moderator(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_optional_user] = lambda: moderator
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_by_id.return_value = _target(2, UserRole.MODERATOR)
-            MockRepo.return_value = repo
-            resp = app_client.patch("/admin/users/2/role", json={"role": "user"})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_by_id.return_value = _target(2, UserRole.MODERATOR)
+        MockRepo.return_value = repo
+        resp = app_client.patch("/admin/users/2/role", json={"role": "user"})
     assert resp.status_code == 403
 
 
@@ -302,16 +262,12 @@ def test_admin_can_promote_moderator_to_admin(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_optional_user] = lambda: admin
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_by_id.return_value = _target(2, UserRole.MODERATOR)
-            repo.update_role.return_value = True
-            MockRepo.return_value = repo
-            resp = app_client.patch("/admin/users/2/role", json={"role": "admin"})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_by_id.return_value = _target(2, UserRole.MODERATOR)
+        repo.update_role.return_value = True
+        MockRepo.return_value = repo
+        resp = app_client.patch("/admin/users/2/role", json={"role": "admin"})
     assert resp.status_code == 200
 
 
@@ -320,15 +276,11 @@ def test_admin_cannot_touch_another_admin(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_optional_user] = lambda: admin
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_by_id.return_value = _target(2, UserRole.ADMIN)
-            MockRepo.return_value = repo
-            resp = app_client.patch("/admin/users/2/role", json={"role": "user"})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_by_id.return_value = _target(2, UserRole.ADMIN)
+        MockRepo.return_value = repo
+        resp = app_client.patch("/admin/users/2/role", json={"role": "user"})
     assert resp.status_code == 403
 
 
@@ -337,16 +289,12 @@ def test_owner_can_demote_an_admin(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_optional_user] = lambda: owner
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_by_id.return_value = _target(2, UserRole.ADMIN)
-            repo.update_role.return_value = True
-            MockRepo.return_value = repo
-            resp = app_client.patch("/admin/users/2/role", json={"role": "user"})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_by_id.return_value = _target(2, UserRole.ADMIN)
+        repo.update_role.return_value = True
+        MockRepo.return_value = repo
+        resp = app_client.patch("/admin/users/2/role", json={"role": "user"})
     assert resp.status_code == 200
 
 
@@ -360,15 +308,11 @@ def test_moderator_cannot_assign_admin_role(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_optional_user] = lambda: moderator
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_by_id.return_value = _target(2, UserRole.USER)
-            MockRepo.return_value = repo
-            resp = app_client.patch("/admin/users/2/role", json={"role": "admin"})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_by_id.return_value = _target(2, UserRole.USER)
+        MockRepo.return_value = repo
+        resp = app_client.patch("/admin/users/2/role", json={"role": "admin"})
     assert resp.status_code == 403
     repo.update_role.assert_not_called()
 
@@ -378,20 +322,14 @@ def test_owner_actor_cannot_change_own_role(app_client):
     de doğrulanmalı (kod ortak ama daha önce sadece admin actor'la test edilmişti)."""
     owner = _make_user(id=1, role=UserRole.OWNER)
     app_client.app.dependency_overrides[get_optional_user] = lambda: owner
-    try:
-        resp = app_client.patch("/admin/users/1/role", json={"role": "admin"})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
+    resp = app_client.patch("/admin/users/1/role", json={"role": "admin"})
     assert resp.status_code == 400
 
 
 def test_owner_role_can_never_be_assigned(app_client):
     admin = _make_user(id=1, role=UserRole.ADMIN)
     app_client.app.dependency_overrides[get_optional_user] = lambda: admin
-    try:
-        resp = app_client.patch("/admin/users/2/role", json={"role": "owner"})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
+    resp = app_client.patch("/admin/users/2/role", json={"role": "owner"})
     assert resp.status_code == 400
 
 
@@ -404,10 +342,7 @@ def test_owner_role_can_never_be_assigned(app_client):
 def test_update_user_active_rejects_plain_user_actor(app_client):
     plain_user = _make_user(id=1, role=UserRole.USER)
     app_client.app.dependency_overrides[get_optional_user] = lambda: plain_user
-    try:
-        resp = app_client.patch("/admin/users/2/active", json={"is_active": False})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
+    resp = app_client.patch("/admin/users/2/active", json={"is_active": False})
     assert resp.status_code == 403
 
 
@@ -416,16 +351,12 @@ def test_update_user_active_ban_success_kills_sessions(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_optional_user] = lambda: admin
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_by_id.return_value = _target(2, UserRole.USER)
-            repo.set_active.return_value = True
-            MockRepo.return_value = repo
-            resp = app_client.patch("/admin/users/2/active", json={"is_active": False})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_by_id.return_value = _target(2, UserRole.USER)
+        repo.set_active.return_value = True
+        MockRepo.return_value = repo
+        resp = app_client.patch("/admin/users/2/active", json={"is_active": False})
 
     assert resp.status_code == 200
     assert resp.json() == {"id": 2, "is_active": False}
@@ -438,16 +369,12 @@ def test_update_user_active_reactivate_does_not_kill_sessions(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_optional_user] = lambda: admin
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_by_id.return_value = _target(2, UserRole.USER)
-            repo.set_active.return_value = True
-            MockRepo.return_value = repo
-            resp = app_client.patch("/admin/users/2/active", json={"is_active": True})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_by_id.return_value = _target(2, UserRole.USER)
+        repo.set_active.return_value = True
+        MockRepo.return_value = repo
+        resp = app_client.patch("/admin/users/2/active", json={"is_active": True})
 
     assert resp.status_code == 200
     repo.delete_sessions_for_user.assert_not_called()
@@ -456,10 +383,7 @@ def test_update_user_active_reactivate_does_not_kill_sessions(app_client):
 def test_update_user_active_rejects_self_change(app_client):
     admin = _make_user(id=1, role=UserRole.ADMIN)
     app_client.app.dependency_overrides[get_optional_user] = lambda: admin
-    try:
-        resp = app_client.patch("/admin/users/1/active", json={"is_active": False})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
+    resp = app_client.patch("/admin/users/1/active", json={"is_active": False})
     assert resp.status_code == 400
 
 
@@ -468,15 +392,11 @@ def test_update_user_active_owner_can_never_be_banned(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_optional_user] = lambda: admin
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_by_id.return_value = _target(2, UserRole.OWNER)
-            MockRepo.return_value = repo
-            resp = app_client.patch("/admin/users/2/active", json={"is_active": False})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_by_id.return_value = _target(2, UserRole.OWNER)
+        MockRepo.return_value = repo
+        resp = app_client.patch("/admin/users/2/active", json={"is_active": False})
     assert resp.status_code == 403
     repo.set_active.assert_not_called()
 
@@ -486,15 +406,11 @@ def test_moderator_cannot_ban_another_moderator(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_optional_user] = lambda: moderator
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_by_id.return_value = _target(2, UserRole.MODERATOR)
-            MockRepo.return_value = repo
-            resp = app_client.patch("/admin/users/2/active", json={"is_active": False})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_by_id.return_value = _target(2, UserRole.MODERATOR)
+        MockRepo.return_value = repo
+        resp = app_client.patch("/admin/users/2/active", json={"is_active": False})
     assert resp.status_code == 403
 
 
@@ -503,16 +419,12 @@ def test_moderator_can_ban_plain_user(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_optional_user] = lambda: moderator
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_by_id.return_value = _target(2, UserRole.USER)
-            repo.set_active.return_value = True
-            MockRepo.return_value = repo
-            resp = app_client.patch("/admin/users/2/active", json={"is_active": False})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_by_id.return_value = _target(2, UserRole.USER)
+        repo.set_active.return_value = True
+        MockRepo.return_value = repo
+        resp = app_client.patch("/admin/users/2/active", json={"is_active": False})
     assert resp.status_code == 200
 
 
@@ -522,15 +434,12 @@ def test_update_user_active_via_api_key(app_client):
     rank kontrolü atlanır)."""
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_by_id.return_value = _target(2, UserRole.USER)
-            repo.set_active.return_value = True
-            MockRepo.return_value = repo
-            resp = app_client.patch("/admin/users/2/active", json={"is_active": False}, headers=_HEADERS)
-    finally:
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_by_id.return_value = _target(2, UserRole.USER)
+        repo.set_active.return_value = True
+        MockRepo.return_value = repo
+        resp = app_client.patch("/admin/users/2/active", json={"is_active": False}, headers=_HEADERS)
 
     assert resp.status_code == 200
     repo.delete_sessions_for_user.assert_called_once_with(2)
@@ -541,15 +450,11 @@ def test_update_user_active_404_for_missing_user(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_optional_user] = lambda: admin
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_by_id.return_value = None
-            MockRepo.return_value = repo
-            resp = app_client.patch("/admin/users/999/active", json={"is_active": False})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_by_id.return_value = None
+        MockRepo.return_value = repo
+        resp = app_client.patch("/admin/users/999/active", json={"is_active": False})
     assert resp.status_code == 404
 
 
@@ -565,10 +470,7 @@ def test_list_sponsors_returns_list(app_client):
     orm = _sponsor_orm()
     db.query.return_value.order_by.return_value.all.return_value = [orm]
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        resp = app_client.get("/admin/sponsors", headers=_HEADERS)
-    finally:
-        app_client.app.dependency_overrides.pop(get_db, None)
+    resp = app_client.get("/admin/sponsors", headers=_HEADERS)
 
     assert resp.status_code == 200
     assert isinstance(resp.json(), list)
@@ -585,12 +487,9 @@ def test_create_sponsor(app_client):
         "active_from": datetime.now(timezone.utc).isoformat(),
         "active_until": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat(),
     }
-    try:
-        # Denetim yazıcısı aynı mock db'ye add/commit yapar — bu test iş mantığının çağrılarını sayar.
-        with patch("src.adapters.api.routers.admin_router.record_security_event"):
-            resp = app_client.post("/admin/sponsors", json=payload, headers=_HEADERS)
-    finally:
-        app_client.app.dependency_overrides.pop(get_db, None)
+    # Denetim yazıcısı aynı mock db'ye add/commit yapar — bu test iş mantığının çağrılarını sayar.
+    with patch("src.adapters.api.routers.admin_router.record_security_event"):
+        resp = app_client.post("/admin/sponsors", json=payload, headers=_HEADERS)
 
     assert resp.status_code == 201
     data = resp.json()
@@ -615,10 +514,7 @@ def test_create_sponsor_deactivates_other_active_sponsors(app_client):
         "active_from": datetime.now(timezone.utc).isoformat(),
         "active_until": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat(),
     }
-    try:
-        resp = app_client.post("/admin/sponsors", json=payload, headers=_HEADERS)
-    finally:
-        app_client.app.dependency_overrides.pop(get_db, None)
+    resp = app_client.post("/admin/sponsors", json=payload, headers=_HEADERS)
 
     assert resp.status_code == 201
     db.query.return_value.filter.return_value.update.assert_called_once_with({"is_active": False})
@@ -629,10 +525,7 @@ def test_deactivate_sponsor(app_client):
     orm = _sponsor_orm()
     db.get.return_value = orm
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        resp = app_client.delete("/admin/sponsors/1", headers=_HEADERS)
-    finally:
-        app_client.app.dependency_overrides.pop(get_db, None)
+    resp = app_client.delete("/admin/sponsors/1", headers=_HEADERS)
 
     assert resp.status_code == 200
     assert resp.json()["is_active"] is False
@@ -642,10 +535,7 @@ def test_deactivate_nonexistent_sponsor_returns_404(app_client):
     db = _make_mock_db()
     db.get.return_value = None
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        resp = app_client.delete("/admin/sponsors/999", headers=_HEADERS)
-    finally:
-        app_client.app.dependency_overrides.pop(get_db, None)
+    resp = app_client.delete("/admin/sponsors/999", headers=_HEADERS)
 
     assert resp.status_code == 404
 
@@ -655,10 +545,7 @@ def test_activate_sponsor_deactivates_others(app_client):
     orm = _sponsor_orm(id=2, is_active=False)
     db.get.return_value = orm
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        resp = app_client.post("/admin/sponsors/2/activate", headers=_HEADERS)
-    finally:
-        app_client.app.dependency_overrides.pop(get_db, None)
+    resp = app_client.post("/admin/sponsors/2/activate", headers=_HEADERS)
 
     assert resp.status_code == 200
     assert resp.json()["is_active"] is True
@@ -669,10 +556,7 @@ def test_activate_nonexistent_sponsor_returns_404(app_client):
     db = _make_mock_db()
     db.get.return_value = None
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        resp = app_client.post("/admin/sponsors/999/activate", headers=_HEADERS)
-    finally:
-        app_client.app.dependency_overrides.pop(get_db, None)
+    resp = app_client.post("/admin/sponsors/999/activate", headers=_HEADERS)
 
     assert resp.status_code == 404
 
@@ -682,11 +566,8 @@ def test_delete_sponsor_permanently(app_client):
     orm = _sponsor_orm(id=3)
     db.get.return_value = orm
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.record_security_event"):
-            resp = app_client.delete("/admin/sponsors/3/permanent", headers=_HEADERS)
-    finally:
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.record_security_event"):
+        resp = app_client.delete("/admin/sponsors/3/permanent", headers=_HEADERS)
 
     assert resp.status_code == 200
     assert resp.json() == {"id": 3, "deleted": True}
@@ -698,10 +579,7 @@ def test_delete_nonexistent_sponsor_permanently_returns_404(app_client):
     db = _make_mock_db()
     db.get.return_value = None
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        resp = app_client.delete("/admin/sponsors/999/permanent", headers=_HEADERS)
-    finally:
-        app_client.app.dependency_overrides.pop(get_db, None)
+    resp = app_client.delete("/admin/sponsors/999/permanent", headers=_HEADERS)
 
     assert resp.status_code == 404
 
@@ -734,10 +612,7 @@ def test_list_contact_messages_returns_list_newest_first(app_client):
     orm = _contact_message_orm()
     db.query.return_value.order_by.return_value.all.return_value = [orm]
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        resp = app_client.get("/admin/contact-messages", headers=_HEADERS)
-    finally:
-        app_client.app.dependency_overrides.pop(get_db, None)
+    resp = app_client.get("/admin/contact-messages", headers=_HEADERS)
 
     assert resp.status_code == 200
     data = resp.json()
@@ -751,10 +626,7 @@ def test_mark_contact_message_read(app_client):
     orm = _contact_message_orm(id=5, is_read=False)
     db.get.return_value = orm
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        resp = app_client.patch("/admin/contact-messages/5/read", headers=_HEADERS)
-    finally:
-        app_client.app.dependency_overrides.pop(get_db, None)
+    resp = app_client.patch("/admin/contact-messages/5/read", headers=_HEADERS)
 
     assert resp.status_code == 200
     assert resp.json()["is_read"] is True
@@ -766,10 +638,7 @@ def test_mark_nonexistent_contact_message_read_returns_404(app_client):
     db = _make_mock_db()
     db.get.return_value = None
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        resp = app_client.patch("/admin/contact-messages/999/read", headers=_HEADERS)
-    finally:
-        app_client.app.dependency_overrides.pop(get_db, None)
+    resp = app_client.patch("/admin/contact-messages/999/read", headers=_HEADERS)
 
     assert resp.status_code == 404
 
@@ -784,10 +653,7 @@ def test_update_user_tier_rejects_plain_admin_actor(app_client):
     """admin owner değildir — bu endpoint'e giremez (require_owner)."""
     admin = _make_user(id=1, role=UserRole.ADMIN)
     app_client.app.dependency_overrides[get_optional_user] = lambda: admin
-    try:
-        resp = app_client.patch("/admin/users/2/tier", json={"tier": "pro"})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
+    resp = app_client.patch("/admin/users/2/tier", json={"tier": "pro"})
 
     assert resp.status_code == 403
 
@@ -803,16 +669,12 @@ def test_update_user_tier_success(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_optional_user] = lambda: owner
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_by_id.return_value = target
-            repo.update_tier.return_value = True
-            MockRepo.return_value = repo
-            resp = app_client.patch("/admin/users/2/tier", json={"tier": "enterprise"})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_by_id.return_value = target
+        repo.update_tier.return_value = True
+        MockRepo.return_value = repo
+        resp = app_client.patch("/admin/users/2/tier", json={"tier": "enterprise"})
 
     assert resp.status_code == 200
     assert resp.json() == {"id": 2, "tier": "enterprise"}
@@ -825,15 +687,12 @@ def test_update_user_tier_via_api_key(app_client):
     """Makine-makine erişimi (X-API-Key) da owner kadar yetkilidir."""
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_by_id.return_value = _make_user(id=2)
-            repo.update_tier.return_value = True
-            MockRepo.return_value = repo
-            resp = app_client.patch("/admin/users/2/tier", json={"tier": "pro"}, headers=_HEADERS)
-    finally:
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_by_id.return_value = _make_user(id=2)
+        repo.update_tier.return_value = True
+        MockRepo.return_value = repo
+        resp = app_client.patch("/admin/users/2/tier", json={"tier": "pro"}, headers=_HEADERS)
 
     assert resp.status_code == 200
 
@@ -846,16 +705,12 @@ def test_update_user_tier_self_change_not_blocked(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_optional_user] = lambda: owner
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_by_id.return_value = owner
-            repo.update_tier.return_value = True
-            MockRepo.return_value = repo
-            resp = app_client.patch("/admin/users/1/tier", json={"tier": "pro"})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_by_id.return_value = owner
+        repo.update_tier.return_value = True
+        MockRepo.return_value = repo
+        resp = app_client.patch("/admin/users/1/tier", json={"tier": "pro"})
 
     assert resp.status_code == 200
 
@@ -863,10 +718,7 @@ def test_update_user_tier_self_change_not_blocked(app_client):
 def test_update_user_tier_rejects_invalid_tier(app_client):
     owner = _make_user(id=1, role=UserRole.OWNER)
     app_client.app.dependency_overrides[get_optional_user] = lambda: owner
-    try:
-        resp = app_client.patch("/admin/users/2/tier", json={"tier": "ultra"})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
+    resp = app_client.patch("/admin/users/2/tier", json={"tier": "ultra"})
 
     assert resp.status_code == 400
 
@@ -876,14 +728,10 @@ def test_update_user_tier_404_for_missing_user(app_client):
     db = _make_mock_db()
     app_client.app.dependency_overrides[get_optional_user] = lambda: owner
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_by_id.return_value = None
-            MockRepo.return_value = repo
-            resp = app_client.patch("/admin/users/999/tier", json={"tier": "pro"})
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_by_id.return_value = None
+        MockRepo.return_value = repo
+        resp = app_client.patch("/admin/users/999/tier", json={"tier": "pro"})
 
     assert resp.status_code == 404

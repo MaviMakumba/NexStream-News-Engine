@@ -22,11 +22,6 @@ def _override(app_client, user):
     app_client.app.dependency_overrides[get_db] = lambda: MagicMock()
 
 
-def _clear(app_client):
-    for dep in (get_current_user, get_optional_user, get_db):
-        app_client.app.dependency_overrides.pop(dep, None)
-
-
 def _checkout_payload(tier="pro"):
     return {
         "tier": tier,
@@ -39,15 +34,12 @@ def _checkout_payload(tier="pro"):
 
 def test_dev_checkout_upgrades_tier_without_stripe(app_client):
     _override(app_client, _make_user())
-    try:
-        with patch("src.adapters.api.routers.billing_router.settings") as ms, \
-             patch("src.adapters.api.routers.billing_router.UserRepository") as MockRepo:
-            ms.billing_dev_mode = True
-            repo = MagicMock()
-            MockRepo.return_value = repo
-            resp = app_client.post("/billing/checkout", json=_checkout_payload("pro"))
-    finally:
-        _clear(app_client)
+    with patch("src.adapters.api.routers.billing_router.settings") as ms, \
+         patch("src.adapters.api.routers.billing_router.UserRepository") as MockRepo:
+        ms.billing_dev_mode = True
+        repo = MagicMock()
+        MockRepo.return_value = repo
+        resp = app_client.post("/billing/checkout", json=_checkout_payload("pro"))
 
     assert resp.status_code == 200
     data = resp.json()
@@ -59,14 +51,11 @@ def test_dev_checkout_upgrades_tier_without_stripe(app_client):
 
 def test_dev_checkout_enterprise(app_client):
     _override(app_client, _make_user())
-    try:
-        with patch("src.adapters.api.routers.billing_router.settings") as ms, \
-             patch("src.adapters.api.routers.billing_router.UserRepository") as MockRepo:
-            ms.billing_dev_mode = True
-            MockRepo.return_value = MagicMock()
-            resp = app_client.post("/billing/checkout", json=_checkout_payload("enterprise"))
-    finally:
-        _clear(app_client)
+    with patch("src.adapters.api.routers.billing_router.settings") as ms, \
+         patch("src.adapters.api.routers.billing_router.UserRepository") as MockRepo:
+        ms.billing_dev_mode = True
+        MockRepo.return_value = MagicMock()
+        resp = app_client.post("/billing/checkout", json=_checkout_payload("enterprise"))
 
     assert resp.status_code == 200
     assert resp.json()["tier"] == "enterprise"
@@ -75,12 +64,9 @@ def test_dev_checkout_enterprise(app_client):
 def test_dev_checkout_blocked_when_email_not_verified(app_client):
     """Dev mode ödeme simülasyonunu atlatmaz — doğrulama kontrolü checkout'un başında."""
     _override(app_client, _make_user(email_verified=False))
-    try:
-        with patch("src.adapters.api.routers.billing_router.settings") as ms:
-            ms.billing_dev_mode = True
-            resp = app_client.post("/billing/checkout", json=_checkout_payload("pro"))
-    finally:
-        _clear(app_client)
+    with patch("src.adapters.api.routers.billing_router.settings") as ms:
+        ms.billing_dev_mode = True
+        resp = app_client.post("/billing/checkout", json=_checkout_payload("pro"))
 
     assert resp.status_code == 403
 
@@ -88,12 +74,9 @@ def test_dev_checkout_blocked_when_email_not_verified(app_client):
 def test_dev_checkout_invalid_tier_still_400(app_client):
     """Tier doğrulaması dev modda da geçerlidir."""
     _override(app_client, _make_user())
-    try:
-        with patch("src.adapters.api.routers.billing_router.settings") as ms:
-            ms.billing_dev_mode = True
-            resp = app_client.post("/billing/checkout", json=_checkout_payload("free"))
-    finally:
-        _clear(app_client)
+    with patch("src.adapters.api.routers.billing_router.settings") as ms:
+        ms.billing_dev_mode = True
+        resp = app_client.post("/billing/checkout", json=_checkout_payload("free"))
 
     assert resp.status_code == 400
 
@@ -103,28 +86,22 @@ def test_checkout_rejects_owner_with_400_even_when_unverified(app_client):
     yerine anlamlı bir 400 alır (unrelated doğrulama gate'ine hiç girmemeli)."""
     owner = _make_user(role=UserRole.OWNER, email_verified=False)
     _override(app_client, owner)
-    try:
-        with patch("src.adapters.api.routers.billing_router.settings") as ms:
-            ms.billing_dev_mode = True
-            resp = app_client.post("/billing/checkout", json={
-                "tier": "pro", "success_url": "http://x", "cancel_url": "http://x",
-            })
-    finally:
-        _clear(app_client)
+    with patch("src.adapters.api.routers.billing_router.settings") as ms:
+        ms.billing_dev_mode = True
+        resp = app_client.post("/billing/checkout", json={
+            "tier": "pro", "success_url": "http://x", "cancel_url": "http://x",
+        })
     assert resp.status_code == 400
 
 
 def test_dev_downgrade_sets_free(app_client):
     _override(app_client, _make_user(UserTier.PRO))
-    try:
-        with patch("src.adapters.api.routers.billing_router.settings") as ms, \
-             patch("src.adapters.api.routers.billing_router.UserRepository") as MockRepo:
-            ms.billing_dev_mode = True
-            repo = MagicMock()
-            MockRepo.return_value = repo
-            resp = app_client.post("/billing/dev/downgrade")
-    finally:
-        _clear(app_client)
+    with patch("src.adapters.api.routers.billing_router.settings") as ms, \
+         patch("src.adapters.api.routers.billing_router.UserRepository") as MockRepo:
+        ms.billing_dev_mode = True
+        repo = MagicMock()
+        MockRepo.return_value = repo
+        resp = app_client.post("/billing/dev/downgrade")
 
     assert resp.status_code == 200
     assert resp.json()["tier"] == "free"
@@ -148,25 +125,19 @@ def test_billing_config_is_public_and_reports_mode(app_client):
 def test_checkout_falls_back_to_stripe_when_dev_mode_off(app_client):
     """Flag kapalıyken Stripe yapılandırması yoksa 503 (eski davranış)."""
     _override(app_client, _make_user())
-    try:
-        with patch("src.adapters.api.routers.billing_router.settings") as ms:
-            ms.billing_dev_mode = False
-            ms.stripe_secret_key = ""
-            resp = app_client.post("/billing/checkout", json=_checkout_payload("pro"))
-    finally:
-        _clear(app_client)
+    with patch("src.adapters.api.routers.billing_router.settings") as ms:
+        ms.billing_dev_mode = False
+        ms.stripe_secret_key = ""
+        resp = app_client.post("/billing/checkout", json=_checkout_payload("pro"))
 
     assert resp.status_code == 503
 
 
 def test_dev_downgrade_404_when_dev_mode_off(app_client):
     _override(app_client, _make_user(UserTier.PRO))
-    try:
-        with patch("src.adapters.api.routers.billing_router.settings") as ms:
-            ms.billing_dev_mode = False
-            resp = app_client.post("/billing/dev/downgrade")
-    finally:
-        _clear(app_client)
+    with patch("src.adapters.api.routers.billing_router.settings") as ms:
+        ms.billing_dev_mode = False
+        resp = app_client.post("/billing/dev/downgrade")
 
     assert resp.status_code == 404
 

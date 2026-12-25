@@ -136,7 +136,7 @@ export const UI: Record<Lang, Record<string, string>> = {
     promoLabel: "TANITIM", promoTitle: "NexStream'i bir dakikada tanı", promoPlay: "Videoyu izle",
     promoNote: "57 saniye · sesi açmayı unutma",
 
-    // ── Landing: canlı akış şeridi + "bir kartta neler var" (18 Eylül 2026) ──
+    // ── Landing: canlı akış şeridi + "bir kartta neler var" ──
     liveWireLabel: "Canlı akış",
     liveWireEmpty: "Şu an gösterilecek bir şey yok.",
     liveWireError: "Akış şu an yüklenemedi.",
@@ -218,7 +218,7 @@ export const UI: Record<Lang, Record<string, string>> = {
     newsletterKeywordsPlaceholder: "örn. gram altın — yaz, Enter'a bas ya da Ekle'ye tıkla",
     newsletterKeywordAdd: "Ekle", newsletterKeywordRemove: "Kaldır",
 
-    // ── RAG soru-cevap (roadmap #13) ──
+    // ── Soru-cevap ──
     askNavLabel: "Soru Sor",
     askPageTitle: "Kanıta Dayalı Haber Asistanı",
     askPageDesc: "Takip ettiğimiz kaynaklara dayanarak soru sor — sadece elimizdeki kanıtı kullanır, uydurmaz.",
@@ -271,14 +271,13 @@ export const UI: Record<Lang, Record<string, string>> = {
     addSponsor: "◈ Sponsor Ekle", saving: "Kaydediliyor…",
     sponsorMsgPlaceholder: "Sponsor mesajı...", genericError: "Hata.",
 
-    // ── Admin: iletişim mesajları (roadmap #26, 11 Eylül 2026) ──
-    // contactCategoryGeneral/contactCategoryTakedown zaten yukarıda ("Contact
-    // / Telif itirazı" bölümü) tanımlı — /contact formuyla PAYLAŞILIYOR.
+    // ── Admin: iletişim mesajları ──
+    // contactCategory* yukarıda tanımlı, /contact formuyla paylaşılıyor.
     contactMessages: "İletişim", contactMessagesTitle: "İletişim Mesajları",
     noContactMessages: "Henüz mesaj yok.", markRead: "Okundu işaretle",
     readStatus: "Okundu", unreadStatus: "Okunmadı",
 
-    // ── Admin: güvenlik günlüğü (13 Eylül 2026) ──
+    // ── Admin: güvenlik günlüğü ──
     securityEvents: "Güvenlik", securityEventsTitle: "Güvenlik Günlüğü",
     securityFilterEmail: "E-posta", securityFilterIp: "IP", securityFilterEvent: "Olay",
     securityFilterWindow: "Son", securityAllEvents: "Tümü",
@@ -514,7 +513,7 @@ export const UI: Record<Lang, Record<string, string>> = {
     newsletterKeywordsPlaceholder: "e.g. gram gold — type, press Enter, or click Add",
     newsletterKeywordAdd: "Add", newsletterKeywordRemove: "Remove",
 
-    // ── RAG Q&A (roadmap #13) ──
+    // ── Q&A ──
     askNavLabel: "Ask",
     askPageTitle: "Evidence-Grounded News Assistant",
     askPageDesc: "Ask a question grounded in the sources we track — it only uses the evidence we have, never makes things up.",
@@ -567,9 +566,8 @@ export const UI: Record<Lang, Record<string, string>> = {
     addSponsor: "◈ Add Sponsor", saving: "Saving…",
     sponsorMsgPlaceholder: "Sponsor message...", genericError: "Error.",
 
-    // ── Admin: contact messages (roadmap #26, 11 Sep 2026) ──
-    // contactCategoryGeneral/contactCategoryTakedown already defined above
-    // ("Contact / Takedown" section) — SHARED with the /contact form.
+    // ── Admin: contact messages ──
+    // contactCategory* are defined above and shared with the /contact form.
     contactMessages: "Contact", contactMessagesTitle: "Contact Messages",
     noContactMessages: "No messages yet.", markRead: "Mark as read",
     readStatus: "Read", unreadStatus: "Unread",

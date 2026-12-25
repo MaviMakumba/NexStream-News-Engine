@@ -1,10 +1,7 @@
 "use client";
 
-// Admin güvenlik günlüğü (13 Eylül 2026) — backend `GET /admin/security-events`.
-// 12 Eylül olayında "bu IP hangi hesapları açtı / bu hesap hangi IP'lerden
-// girdi / kim brute force yedi" soruları nginx logu + DB zaman damgası
-// eşleştirerek cevaplandı; artık tek ekran. Erişim deseni contact-messages
-// sayfasıyla aynı: moderator+ oturumu otomatik, yoksa paylaşımlı API anahtarı.
+// Güvenlik günlüğü (`GET /admin/security-events`): moderator+ oturumuyla
+// otomatik yüklenir, oturumsuz kullanıcı API anahtarı girer.
 
 import { errorText } from "@/lib/errors";
 import { useCallback, useEffect, useState } from "react";

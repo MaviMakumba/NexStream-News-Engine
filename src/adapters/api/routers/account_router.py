@@ -78,8 +78,7 @@ def generate_api_key(
 ):
     """Kişisel API anahtarı üretir; mevcut anahtar varsa üzerine yazar (rotate).
 
-    Ham anahtar YALNIZCA bu yanıtta görünür — DB'de hash'i saklanır (12 Eyl
-    2026, bkz. user_repository.hash_api_key), GET geri veremez.
+    Ham anahtar YALNIZCA bu yanıtta görünür, DB'de hash'i saklanır.
     """
     key = _API_KEY_PREFIX + secrets.token_urlsafe(24)
     UserRepository(db).set_api_key(current_user.id, key)
@@ -108,21 +107,14 @@ def revoke_api_key(
 def get_api_key(current_user: User = Depends(get_current_user)):
     """Sadece anahtarın var olup olmadığını döner.
 
-    12 Eyl 2026: anahtar hash'lenmiş saklanıyor (bkz. user_repository.hash_api_key)
-    — ham değer üretim yanıtında BİR KEZ görünür, sonra ne biz ne kullanıcı geri
-    okuyabilir (GitHub/Stripe ile aynı model). `api_key` alanı geriye dönük
-    uyumluluk için duruyor, her zaman None.
+    Ham değer geri okunamaz (DB'de hash'li). `api_key` alanı geriye dönük uyumluluk
+    için duruyor, her zaman None.
     """
     return {"api_key": None, "has_api_key": bool(current_user.api_key)}
 
 
-# v2.1.1 (18 Ağu 2026): /subscriptions/{email} GET/PATCH X-API-Key (paylaşımlı
-# admin anahtarı) gerektiriyor — normal bir kullanıcının TARAYICIDAN kendi
-# abonelik durumunu okuyamaması anlamına geliyordu. Hesap sayfası kendi
-# oturumuyla çalışsın diye burada, /account'un "kendi verin" desenini izleyen
-# ayrı bir salt-okunur uç. Kaydetme/güncelleme için hâlâ mevcut PUBLIC
-# `POST /subscriptions/` kullanılıyor (zaten upsert, admin anahtarı istemiyor,
-# e-posta gövdede geliyor) — burada sadece ÖN-DOLDURMA için okuma eklendi.
+# Kullanıcının KENDİ aboneliği, yalnız okuma: /subscriptions/{email} admin anahtarı
+# ister. Kaydetme `POST /subscriptions/` ile yapılır (upsert).
 @router.get("/newsletter")
 def my_newsletter_subscription(
     current_user: User = Depends(get_current_user),
@@ -142,9 +134,7 @@ def my_newsletter_subscription(
     }
 
 
-# ── Kaydet / Sonra Oku (bookmarks, v2.2) ────────────────────────────────────
-# Rakip taraması sonrası quick-win paketi (bkz. CLAUDE.md YOL HARİTASI, 19 Ağu
-# 2026) — hemen hemen her rakip agregatörde olan tablo-stakes bir özellik.
+# ── Kaydet / Sonra Oku (bookmarks) ──────────────────────────────────────────
 
 @router.get("/saved", response_model=List[NewsResponse])
 def list_saved_articles(
@@ -259,9 +249,8 @@ class DeleteAccountRequest(BaseModel):
 def _cancel_active_subscriptions(stripe_customer_id: str) -> None:
     """Hesap silinirken varsa aktif Stripe aboneliğini iptal eder.
 
-    Best-effort: Stripe yapılandırılmamışsa no-op, API çağrısı başarısız
-    olursa sadece loglanır — hesap silme akışını ASLA bloklamaz (projenin
-    genel "exception yut, fallback dön" ilkesiyle tutarlı, bkz. CLAUDE.md).
+    Best-effort: Stripe yapılandırılmamışsa no-op, API hatası yalnız loglanır —
+    hesap silme akışını ASLA bloklamaz.
     """
     if not settings.stripe_secret_key:
         return

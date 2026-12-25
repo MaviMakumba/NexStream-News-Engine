@@ -2,22 +2,14 @@ from unittest.mock import MagicMock
 
 from src.domain.models.user import User, UserTier
 from src.adapters.api.auth_utils import check_tier_limit
-
-
-def _override(app_client, mock_service):
-    from src.dependencies import get_news_service
-    app_client.app.dependency_overrides[get_news_service] = lambda: mock_service
+from tests.support import override_news_service
 
 
 def _override_pro(app_client, mock_service):
     """/api/v1'deki ilişki grafı Pro+ gerektirir (v1.14 tier-gating)."""
-    _override(app_client, mock_service)
+    override_news_service(app_client, mock_service)
     pro = User(id=1, email="pro@test.com", password_hash="h", tier=UserTier.PRO)
     app_client.app.dependency_overrides[check_tier_limit] = lambda: pro
-
-
-def _clear(app_client):
-    app_client.app.dependency_overrides.clear()
 
 
 _PAYLOAD = {
@@ -35,10 +27,7 @@ def test_related_endpoint_returns_payload(app_client):
     mock_service = MagicMock()
     mock_service.get_related.return_value = _PAYLOAD
     _override_pro(app_client, mock_service)
-    try:
-        r = app_client.get("/news/1/related")
-    finally:
-        _clear(app_client)
+    r = app_client.get("/news/1/related")
 
     assert r.status_code == 200
     data = r.json()
@@ -49,24 +38,18 @@ def test_related_endpoint_returns_payload(app_client):
 
 def test_related_endpoint_blocked_for_free_tier(app_client):
     mock_service = MagicMock()
-    _override(app_client, mock_service)
+    override_news_service(app_client, mock_service)
     free = User(id=1, email="free@test.com", password_hash="h", tier=UserTier.FREE)
     app_client.app.dependency_overrides[check_tier_limit] = lambda: free
-    try:
-        r = app_client.get("/news/1/related")
-    finally:
-        _clear(app_client)
+    r = app_client.get("/news/1/related")
     assert r.status_code == 403
 
 
 def test_related_endpoint_blocked_for_anonymous(app_client):
     mock_service = MagicMock()
-    _override(app_client, mock_service)
+    override_news_service(app_client, mock_service)
     app_client.app.dependency_overrides[check_tier_limit] = lambda: None
-    try:
-        r = app_client.get("/news/1/related")
-    finally:
-        _clear(app_client)
+    r = app_client.get("/news/1/related")
     assert r.status_code == 403
 
 
@@ -74,10 +57,7 @@ def test_related_endpoint_passes_limit(app_client):
     mock_service = MagicMock()
     mock_service.get_related.return_value = {"article_id": 1, "related": []}
     _override_pro(app_client, mock_service)
-    try:
-        app_client.get("/news/1/related?limit=8")
-    finally:
-        _clear(app_client)
+    app_client.get("/news/1/related?limit=8")
 
     mock_service.get_related.assert_called_once_with(1, 8)
 
@@ -86,10 +66,7 @@ def test_related_endpoint_default_limit(app_client):
     mock_service = MagicMock()
     mock_service.get_related.return_value = {"article_id": 5, "related": []}
     _override_pro(app_client, mock_service)
-    try:
-        app_client.get("/news/5/related")
-    finally:
-        _clear(app_client)
+    app_client.get("/news/5/related")
 
     mock_service.get_related.assert_called_once_with(5, 5)
 
@@ -98,10 +75,7 @@ def test_related_v1_endpoint(app_client):
     mock_service = MagicMock()
     mock_service.get_related.return_value = _PAYLOAD
     _override_pro(app_client, mock_service)
-    try:
-        r = app_client.get("/api/v1/news/1/related")
-    finally:
-        _clear(app_client)
+    r = app_client.get("/api/v1/news/1/related")
 
     assert r.status_code == 200
     assert r.json()["related"][0]["id"] == 2

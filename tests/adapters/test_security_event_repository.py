@@ -1,25 +1,12 @@
-"""security_events güvenlik günlüğü — repository testleri (13 Eylül 2026).
-
-12 Eylül olayında DB'de `created_at` vardı, nginx logunda IP vardı ama ikisi
-kalıcı olarak bağlı değildi; "bu hesabı kim açtı?" sorusu saniye eşleştirerek
-cevaplandı. Bu tablo olayı, IP'yi, user-agent'ı ve nginx'in `request_id`'sini
-tek satırda tutar. Kişisel veri içerdiği için 90 gün sonra silinir.
-"""
+"""security_events güvenlik günlüğü — repository testleri."""
 
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
-from src.infrastructure.config.database import Base
 from src.domain.models.security_event import SecurityEvent, EventCategory, EventType
+from src.adapters.repositories.orm_models import SecurityEventORM
 from src.adapters.repositories.security_event_repository import SecurityEventRepository
-
-
-def _session():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    return sessionmaker(bind=engine)()
+from tests.support import make_session
 
 
 def _event(**overrides):
@@ -32,8 +19,13 @@ def _event(**overrides):
     return SecurityEvent(**base)
 
 
+def _set_created_at(db, event_id, when):
+    db.query(SecurityEventORM).filter(SecurityEventORM.id == event_id).update({"created_at": when})
+    db.commit()
+
+
 def test_record_persists_all_fields_and_returns_id():
-    db = _session()
+    db = make_session()
     repo = SecurityEventRepository(db)
     saved = repo.record(_event(detail="wrong password"))
     assert saved.id is not None
@@ -47,7 +39,7 @@ def test_record_persists_all_fields_and_returns_id():
 
 
 def test_record_truncates_long_user_agent_and_detail():
-    db = _session()
+    db = make_session()
     repo = SecurityEventRepository(db)
     repo.record(_event(user_agent="U" * 1000, detail="D" * 1000))
     r = repo.query(limit=1)[0]
@@ -56,7 +48,7 @@ def test_record_truncates_long_user_agent_and_detail():
 
 
 def test_query_filters_by_email_ip_and_event_type():
-    db = _session()
+    db = make_session()
     repo = SecurityEventRepository(db)
     repo.record(_event(email="a@x.com", ip="1.1.1.1", event_type=EventType.REGISTER))
     repo.record(_event(email="b@x.com", ip="2.2.2.2", event_type=EventType.LOGIN_SUCCESS))
@@ -68,10 +60,10 @@ def test_query_filters_by_email_ip_and_event_type():
 
 
 def test_query_filters_by_since_and_orders_newest_first():
-    db = _session()
+    db = make_session()
     repo = SecurityEventRepository(db)
     old = repo.record(_event(email="old@x.com"))
-    repo._set_created_at(old.id, datetime.now(timezone.utc) - timedelta(days=5))
+    _set_created_at(db, old.id, datetime.now(timezone.utc) - timedelta(days=5))
     repo.record(_event(email="new@x.com"))
     since = datetime.now(timezone.utc) - timedelta(days=1)
     rows = repo.query(since=since)
@@ -80,10 +72,10 @@ def test_query_filters_by_since_and_orders_newest_first():
 
 
 def test_delete_older_than_removes_only_expired_rows():
-    db = _session()
+    db = make_session()
     repo = SecurityEventRepository(db)
     old = repo.record(_event(email="old@x.com"))
-    repo._set_created_at(old.id, datetime.now(timezone.utc) - timedelta(days=100))
+    _set_created_at(db, old.id, datetime.now(timezone.utc) - timedelta(days=100))
     repo.record(_event(email="new@x.com"))
     removed = repo.delete_older_than(datetime.now(timezone.utc) - timedelta(days=90))
     assert removed == 1

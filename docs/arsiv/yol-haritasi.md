@@ -300,7 +300,7 @@ GERÇEKTEN bekleyen işler var:
 29. ~~**Security Group sıkılaştırma + duckdns kapatma**~~ — ✅ **13 Eyl 2026.**
     Kullanıcı `nexstream-deploy` IAM kullanıcısına inline policy
     `NexStreamSecurityGroupEdit` (DescribeSecurityGroups/Rules `*`,
-    Authorize/RevokeSecurityGroupIngress sadece `sg-061424eb4ff9eb775`) verdi;
+    Authorize/RevokeSecurityGroupIngress sadece `<sg-id>`) verdi;
     Claude SG'yi düzenledi: **22 kapalı** (SSM ile bağlanıyoruz), **80/443 sadece
     Cloudflare IPv4 (15) + IPv6 (7) aralıklarına açık** (`cloudflare.com/ips-v4`
     + `ips-v6`, nginx `set_real_ip_from` listesiyle aynı). Sıra: önce CF
@@ -309,7 +309,7 @@ GERÇEKTEN bekleyen işler var:
     timeout, 22 filtered, SSM çalışıyor. duckdns subdomain'i kullanıcı sildi
     (NXDOMAIN), sertifika zaten duckdns SAN'sız. **Cloudflare IP listesi
     değişirse** hem `nginx.conf` hem SG güncellenmeli — ikisi de aynı listeyi
-    taşıyor; `aws ec2 describe-security-groups --group-ids sg-061424eb4ff9eb775`
+    taşıyor; `aws ec2 describe-security-groups --group-ids <sg-id>`
     ile karşılaştır. Let's Encrypt yenilemesi CF proxy üzerinden 80'e gelir
     (CF aralıkları açık), 443 bloğunda da ACME webroot var.
     - Kalan (kullanıcıda): GitHub → Settings → Emails gizlilik kutuları; 3.

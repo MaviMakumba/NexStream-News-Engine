@@ -1,40 +1,15 @@
-"""Groq LLM adapter'ı — birincil analyzer (openai/gpt-oss-20b, v2.1.1'de değişti).
+"""Groq LLM adapter'ı — birincil analyzer.
 
-Tek prompt'ta sentiment + entities + topic + summary üretir (maliyet: 1 istek/haber).
-Rate limit (429) yanıtında Retry-After header'ına uyar; 5 deneme sonrası
-AnalysisError fırlatır (FallbackAnalyzer yedeğe geçsin diye).
+Tek prompt'ta sentiment + entities + topic + summary üretir. 429'da Retry-After'a
+uyar; 5 deneme sonrası AnalysisError fırlatır (FallbackAnalyzer yedeğe geçsin diye).
 
-v2.1.1 (18 Ağu 2026): `llama-3.1-8b-instant` Groq'un model listesinden tamamen
-kaldırılmış (`model_not_found`, HTTP 404) — canlıda 17 Ağustos ~08:35 UTC'den
-beri her haber sessizce nötr fallback'e düşüyordu (bkz. CLAUDE.md). Yerine
-`openai/gpt-oss-20b` geçti: Groq'taki reasoning modelleri `content`'i
-`reasoning`'den AYRI bir alanda döner (qwen3.6 gibi `<think>` etiketini content
-içine gömen modellerin aksine), bu yüzden JSON parse'ı bozmuyor.
-`reasoning_effort="low"` reasoning token bütçesini küçük tutuyor (~50 token);
-`max_tokens` bu yüzden 350'den 600'e çıkarıldı (reasoning + JSON çıktısı için).
+Model seçimi: gpt-oss ailesi akıl yürütmeyi `reasoning` alanında AYRI döner. `<think>`
+etiketini `content` içine gömen modeller JSON ayrıştırmayı bozar. `max_tokens` payı
+reasoning + JSON çıktısı içindir (`reasoning_effort="low"`).
 
-31 Ağu 2026: `openai/gpt-oss-20b`'nin RPM=30 limiti VAR ama asıl darboğaz
-TPM=8000 (token/dakika) — çağıran taraftaki sabit 2sn throttle SADECE RPM'i
-hedefliyordu, TPM'i hiç hesaba katmıyordu (2sn ile dakikada 30 istek deneniyor,
-istek başına ~700-1000 token ile bu ~25-30K token/dk demek, TPM tavanının
-~3 katı). Sonuç: bir kaynağın birikmiş haberlerinde ilk birkaç istekte hemen
-429'a çarpılıyor, Groq dakikalarca bekleme dayatıyor, pipeline saatlerce geri
-düşüyor. Sabit bir "daha uzun bekle" tahmini yerine Groq'un HER yanıtta
-döndürdüğü `x-ratelimit-remaining-tokens`/`x-ratelimit-reset-tokens`
-header'ları okunuyor — kalan bütçe güvenlik payının altına düşünce, 429
-gelmesini BEKLEMEDEN, Groq'un kendi bildirdiği süre kadar proaktif bekleniyor
-(bkz. `_throttle_for_remaining_budget`). Kendi kendini kalibre eder, prompt
-uzunluğu/model davranışı değişse de sabit bir sayıya bağlı kalmaz.
-
-31 Ağu 2026 (roadmap #25, TPD maliyeti düşürme, 1. adım): şablon prompt'u
-(`common.py::build_analysis_prompt`) sıkıştırıldı VE Groq yanıtındaki gerçek
-`usage.prompt_tokens`/`completion_tokens` artık `nexstream_groq_tokens_total`
-metriğine işleniyor (bkz. `_record_token_usage`) — TPD kısıtı bundan sonra
-tahmine değil Grafana'daki gerçek veriye dayanabilir. Near-duplicate haberlerin
-`is_near_duplicate` kontrolünden ÖNCE (news_service.py) tam Groq analizi
-alması bilinçli olarak bugün kapsam dışı bırakıldı — `is_duplicate` şu an
-feed'den filtrelenmiyor, analizi atlamak görünür bir kalite regresyonu
-(boş/nötr kart) demek, ayrı bir ürün kararı gerektiriyor.
+Hız: asıl dakikalık darboğaz istek değil TOKEN sınırıdır (TPM). Sabit bekleme yerine
+her yanıttaki `x-ratelimit-remaining-tokens`/`reset-tokens` okunur ve bütçe azalınca
+429 gelmeden beklenir (`_throttle_for_remaining_budget`).
 """
 
 import json
@@ -148,10 +123,8 @@ class GroqAnalyzer(AnalysisPort):
             time.sleep(wait)
 
     def _record_token_usage(self, usage) -> None:
-        """Groq'un OpenAI-uyumlu `usage` alanını nexstream_groq_tokens_total'a
-        işler — TPD maliyetinin artık tahmine değil gerçek veriye dayanmasını
-        sağlar (bkz. CLAUDE.md roadmap #25). `usage` eksik/dict-değilse (farklı
-        bir API sürümü, test mock'u) sessizce atlanır, analiz sonucunu etkilemez."""
+        """Groq'un `usage` alanını nexstream_groq_tokens_total'a işler. `usage` eksikse
+        ya da dict değilse sessizce atlanır, analiz sonucunu etkilemez."""
         if not isinstance(usage, dict):
             return
         prompt_tokens = usage.get("prompt_tokens")

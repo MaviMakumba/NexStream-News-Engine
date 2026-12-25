@@ -47,12 +47,8 @@ def test_corroboration_zero_when_target_under_two_entities():
     repo.get_recent_articles_with_entities.assert_not_called()
 
 
-# ── Jenerik entity filtresi (24 Ağu 2026'da canlıda bulundu) ─────────────────
-# "Türkiye" gibi ülke adları neredeyse HER Türkçe haberde geçer — tek başına
-# (başka bir şehir adıyla birlikte) iki haberi "aynı olay" saymak için yetersiz
-# bir sinyal. Canlıda "Türkiye'nin en samimi şehri İstanbul" haberi, sadece bu
-# iki jenerik lokasyonu paylaştığı için alakasız bir Fenerbahçe maçı anlatımıyla
-# skor=1.0 eşleşmişti.
+# ── Jenerik entity filtresi ──────────────────────────────────────────────────
+# "Türkiye" + "İstanbul" neredeyse her haberde geçer, ikisini paylaşmak "aynı olay" demek değil.
 
 _GENERIC = {"persons": [], "organizations": [], "locations": ["Türkiye", "İstanbul"]}
 

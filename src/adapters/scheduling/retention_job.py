@@ -69,7 +69,7 @@ def _retention_pass() -> None:
             removed = news_repo.delete_articles_before(db_cutoff)
             logger.info("Retention: Postgres'ten %d haber kalıcı silindi (cutoff=%s)", removed, db_cutoff.isoformat())
 
-        # Güvenlik günlüğü (13 Eyl 2026): kişisel veri içerir, süresi dolanı sil.
+        # Güvenlik günlüğü kişisel veri içerir, süresi dolanı sil.
         if settings.security_events_retention_days > 0:
             sec_cutoff = now - timedelta(days=settings.security_events_retention_days)
             purged = SecurityEventRepository(db).delete_older_than(sec_cutoff)

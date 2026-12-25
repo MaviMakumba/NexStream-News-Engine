@@ -12,7 +12,7 @@ Olay anlatımı → `docs/CHANGELOG.md`. Bir kuralın gerekçesi → `docs/arsiv
 ## Durum
 
 - Canlı: https://nexstreamnews.com · portfolyo projesi, **bütçe $0**, tek sunucu.
-- Prod: Google Cloud VM (`europe-west3-a`, 8 GB). Bağlantı: `ssh -i ~/.ssh/nexstream_deploy ubuntu@34.89.131.210`, repo `~/NexStream-News-Engine`.
+- Prod: Google Cloud VM (`europe-west3-a`, 8 GB). Bağlantı: `ssh -i ~/.ssh/nexstream_deploy ubuntu@$(gh variable get DEPLOY_HOST)`, repo `~/NexStream-News-Engine`.
 - **Deneme 25 Mart 2027'de biter. "Upgrade / Activate full account"a BASMA** (kart çekimi başlar). AWS/EC2/SSM notları tarihseldir.
 - 28 kaynak, 10 tema, TR/EN, PWA. Next.js 16 + React 19; FastAPI; Redpanda; PostgreSQL; ChromaDB; Redis.
 

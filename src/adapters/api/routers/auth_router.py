@@ -255,8 +255,8 @@ def login(request: Request, req: LoginRequest, response: Response, db: Session =
     password_hash = user.password_hash if user else _DUMMY_PASSWORD_HASH
     password_ok = _verify_password(req.password, password_hash)
     if not user or not password_ok:
-        # Denenen adres hesap YOKSA bile yazılır — brute force hedefini/deseni
-        # görmenin tek yolu bu (12 Eyl: 25 dakikada ~120 deneme, IP ile birlikte).
+        # Denenen adres hesap YOKSA bile yazılır — brute force hedefini/desenini
+        # görmenin tek yolu bu.
         record_security_event(
             db, request, EventCategory.AUTH, EventType.LOGIN_FAILURE,
             email=req.email, user_id=user.id if user else None,

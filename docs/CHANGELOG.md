@@ -1,6 +1,13 @@
 # Changelog
 
-Yeniler üstte, madde başına bir iki satır. Ayrıntılı eski günlük: [arsiv/changelog-tam.md](arsiv/changelog-tam.md).
+Yeniler üstte, madde başına bir iki satır. Ayrıntılı eski günlük: [arsiv/changelog-tam.md](arsiv/changelog-tam.md). Koddaki eski olay anlatımları: [arsiv/kod-anilari.md](arsiv/kod-anilari.md).
+
+## 26 Aralık 2026: temizlik
+
+- Sunucu adresi repodan ve herkese açık Actions loglarından çıktı, artık ortam secret'ında.
+- Bitmiş uygulama planları, eski Streamlit paneli ve kullanılmayan fonksiyonlar silindi.
+- Koddaki tarihli olay anlatımları kısaltıldı, özgün hâlleri arşive taşındı. Site davranışı değişmedi.
+- Testlerde tekrar eden kurulum/temizlik kodu ortaklaştırıldı (`tests/support.py`).
 
 ## 26 Aralık 2026: arama ve hesap
 

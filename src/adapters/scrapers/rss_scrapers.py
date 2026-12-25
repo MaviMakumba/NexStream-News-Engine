@@ -57,10 +57,7 @@ class BaseRssScraper(NewsScraperPort):
     daily_cap: Optional[int] = None
     pub_date_offset: timedelta = timedelta(0)
 
-    # Bare "Mozilla/5.0" klasik bot imzasıdır — gerçek tarayıcılar hiçbir zaman
-    # tek başına göndermez. AA'nın WAF'ı bunu tanıyıp bağlantıyı TLS seviyesinde
-    # reddediyor (9 Eylül 2026'da AA/AA Ekonomi'nin 9 gündür sessiz kaldığı
-    # bulunduğunda doğrulandı). Gerçekçi tam bir Chrome UA'sı kullan.
+    # Tam bir Chrome kimliği: çıplak "Mozilla/5.0"ı bazı WAF'lar (ör. AA) reddediyor.
     _USER_AGENT = BROWSER_USER_AGENT
 
     async def _fetch_content(self, url: str) -> bytes:
@@ -165,15 +162,11 @@ class SabahScraper(BaseRssScraper):
 
 
 class CNNTurkScraper(BaseRssScraper):
-    # Feed Türkiye saatini "GMT" diye etiketliyor (24 Ara 2026): 17:00 GMT aslında 14:00.
+    # Feed Türkiye saatini "GMT" diye etiketliyor: 17:00 GMT aslında 14:00.
     pub_date_offset = timedelta(hours=-3)
 
     def __init__(self):
-        # 31 Ağu 2026: eski URL (feed/rss/guncel/rss.xml) CNN Türk'ün KENDİ
-        # tarafında donmuş — 1 Temmuz 2026'dan beri hiç güncellenmiyor (200
-        # dönüyor ama içerik ~2 ay eski), bu yüzden CNN Türk hiç haber
-        # kazandırmıyordu (dedup her seferinde aynı eski URL'leri görüyordu).
-        # feed/rss/all/news canlı doğrulandı (güncel pubDate), aynı yapı.
+        # feed/rss/guncel/rss.xml KULLANMA: 200 döner ama içeriği güncellenmiyor.
         self.url = "https://www.cnnturk.com/feed/rss/all/news"
         self.source_name = "CNN Türk"
         self.language = "TR"
@@ -298,8 +291,8 @@ class AnadoluEkonomiScraper(BaseRssScraper):
         self.limit = 25
 
 
-# ── S2 (29 Eylül 2026): konu dengesi için eklenen kaynaklar ─────────────────────
-# URL'ler 29 Eylül'de canlı doğrulandı (mock'lu testler feed geçerliliğini YAKALAMAZ).
+# ── Konu dengesi için eklenen kaynaklar ─────────────────────────────────────────
+# Mock'lu testler feed'in geçerliliğini YAKALAMAZ; URL'yi canlı doğrula.
 
 
 class DunyaScraper(BaseRssScraper):
@@ -328,7 +321,7 @@ class CoinDeskScraper(BaseRssScraper):
 
 class CointelegraphScraper(BaseRssScraper):
     def __init__(self):
-        # kripto; yerel Windows TLS hatası verir, prod IP'den 200 (29 Eyl 2026 doğrulandı)
+        # Yerel Windows'ta TLS hatası verir, prod sunucudan çalışır.
         self.url = "https://cointelegraph.com/rss"
         self.source_name = "Cointelegraph"
         self.limit = 25

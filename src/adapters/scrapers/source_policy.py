@@ -1,9 +1,9 @@
-"""Kaynak başına günlük tavan çözümleme (29 Eylül 2026, S2).
+"""Kaynak başına günlük tavan çözümleme.
 
-Varsayılan tavan scraper sınıfında (`daily_cap`) yaşar; operasyonel ayar için ortam
-değişkeni `SOURCE_DAILY_CAPS` (JSON: {"CNN Türk": 80}) bunu geçersiz kılar — kod
-değişmeden, Grafana'daki `nexstream_source_capped_total`'a bakarak ayarlanır.
-Bozuk ayar uygulamayı ASLA düşürmez: uyarı loglanır, varsayılanlara dönülür.
+Varsayılan tavan scraper sınıfında (`daily_cap`) yaşar; ortam değişkeni
+`SOURCE_DAILY_CAPS` (JSON: {"CNN Türk": 80}) onu kod değişmeden geçersiz kılar
+(izleme: `nexstream_source_capped_total`). Bozuk ayar uygulamayı ASLA düşürmez:
+uyarı loglanır, varsayılanlara dönülür.
 """
 
 import json

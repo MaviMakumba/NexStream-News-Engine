@@ -44,11 +44,9 @@ def tier_at_least(tier: "UserTier", minimum: "UserTier") -> bool:
 def effective_tier(tier: "UserTier", is_owner: bool) -> "UserTier":
     """Owner için her zaman Enterprise döner, aksi halde `tier` aynen geçer.
 
-    Saf domain fonksiyonu — owner tespiti (OWNER_EMAILS env) burada YAPILMAZ,
-    çağıran katman (auth_utils.user_effective_tier) zaten çözüp bool geçirir.
-    DB'deki `tier` kolonu asla `enterprise` olarak YAZILMAZ — bu sadece
-    okuma-zamanı bir projeksiyon (admin panelindeki `is_paying` ayrımının
-    kirlenmemesi için, bkz. CLAUDE.md v2.1 notu).
+    Saf domain fonksiyonu — owner tespiti burada YAPILMAZ, çağıran katman bool geçirir.
+    DB'deki `tier` kolonuna `enterprise` YAZILMAZ, bu yalnız okuma-zamanı bir
+    projeksiyondur (admin panelindeki `is_paying` ayrımı kirlenmesin).
     """
     return UserTier.ENTERPRISE if is_owner else UserTier(tier)
 

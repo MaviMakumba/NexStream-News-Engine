@@ -69,70 +69,41 @@ class Settings(BaseSettings):
         "BBC Technology,BBC Sport,Guardian Tech,TechCrunch,Hacker News,The Verge,"
         "Dünya,CoinDesk,Cointelegraph,ScienceDaily,AA Bilim-Teknoloji,AA Kültür,Al Jazeera,DW,BBC Health,BBC Entertainment,BBC Science & Environment"
     )
-    # Worker kaynakları SIRAYLA işler (bkz. kafka_consumer.py) — Groq rate limit
-    # ağırlaşınca tek bir yoğun kaynak (ör. TRT Haber) TÜM yeni haberlerini
-    # bitirmeden sıradaki kaynağa geçilemiyor, bu da diğer 16 kaynağı (CNN Türk
-    # dahil) saatlerce aç bırakabiliyordu (31 Ağu 2026'da canlıda bulundu).
-    # Bu limit kaynak başına çalıştırma başına en fazla kaç YENİ haber analiz
-    # edileceğini sınırlar; kalanlar bir sonraki taramada (10dk'da bir) işlenir.
-    # 0 = sınırsız (eski davranış).
+    # Kaynak başına, tur başına en fazla kaç YENİ haber alınsın. Worker kaynakları SIRAYLA
+    # işler; sınır olmadan tek yoğun kaynak diğerlerini saatlerce bekletir. Kalanlar sonraki
+    # taramada işlenir. 0 = sınırsız.
     worker_max_new_articles_per_run: int = 5
 
-    # Tazelik-öncelikli alım (S2, 29 Eyl 2026): bu yaştan (saat) eski haber HİÇ analiz
-    # edilmez — Groq kotası darken bütçe dünün haberine değil bugünküne gitsin.
+    # Bu yaştan (saat) eski haber HİÇ analiz edilmez: Groq kotası bugünkü habere gitsin.
     max_article_age_hours: int = 48
     # Kaynak başına günlük tavan geçersiz kılma, JSON: {"CNN Türk": 80}. Boş = sınıf
     # varsayılanları (rss_scrapers.py `daily_cap`). Bkz. adapters/scrapers/source_policy.py.
     source_daily_caps: str = ""
 
-    # Bu yaştan (saniye) eski scrape emirleri worker tarafından atlanır — emir
-    # "bu kaynağı ŞİMDİ tara" demek, aynı kaynak sonraki scheduler turunda
-    # zaten yeniden istenir. Bu olmadan worker'ın işleme hızı (Groq beklemeleri
-    # yüzünden kaynak başına ~12 dk) scheduler'ın üretim hızının (10 dk'da 17
-    # emir) çok altında kaldığı için kuyruk hiç erimiyordu (28 Eyl 2026: 38.881
-    # mesajlık backlog). 0 = kapalı (her emir işlenir).
+    # Bu yaştan (saniye) eski scrape emirleri atlanır: aynı kaynak sonraki scheduler turunda
+    # zaten yeniden istenir. Bu olmadan kuyruk hiç erimiyordu. 0 = kapalı.
     worker_stale_command_seconds: int = 900
 
-    # İki ardışık Groq isteği arasındaki minimum bekleme (saniye) — TEK doğruluk
-    # kaynağı, hem update_news_from_source'un makale döngüsünde hem
-    # reanalyze_missed'in kendi döngüsünde hem de kafka_consumer._process'in
-    # kaynaklar-arası/reanalyze-öncesi-sonrası boşluklarında kullanılır.
-    # 1 Eyl 2026'da canlıda bulundu: eski sabit 2sn RPM=30'u hedefliyordu ama
-    # Groq'un openai/gpt-oss-20b için asıl darboğazı TPM=8000 (token/dk) —
-    # ölçülen ortalama ~514 token/istek ile güvenli hız dakikada ~15.6 istek
-    # (60/15.6≈3.85s), 2sn bunun ~2 katı hızlıydı. ÜSTELİK throttle SADECE
-    # update_news_from_source'un KENDİ döngüsü içindeydi — reanalyze_missed'in
-    # 3 çağrısı arasında VE bir kaynağın işi bitip sıradakine geçilirken hiç
-    # bekleme yoktu (17 kaynak art arda, hiç boşluksuz). Groq'un rate limit'i
-    # gerçek bir "günlük kota" değil sürekli dolan bir kova (leaky bucket) —
-    # canlı ölçümle doğrulandı (x-ratelimit-reset-requests, kullanılan istek
-    # başına 86.4s artıyor: 86400s/1000 RPD). Günlük toplam tüketim (TPD/RPD)
-    # rahat ama burst'ler kovayı anlık boşaltıp dakikalarca 429'a çarpıyordu.
+    # İki ardışık Groq isteği arasındaki minimum bekleme (saniye) — TEK doğruluk kaynağı.
+    # Bağlayıcı dakikalık sınır TPM=8000 (token/dk): ~514 token/istek ile güvenli hız
+    # dakikada ~15.6 istek, yani ~3.85 sn. Kota sürekli dolan bir kovadır, burst'ler onu
+    # boşaltıp dakikalarca 429'a yol açar.
     groq_request_interval_seconds: float = 4.0
 
-    # Ana analiz pipeline'ının dağıtıldığı Groq modelleri (virgülle ayrılmış).
-    # Her modelin TPM kovası BAĞIMSIZ (10 Eyl 2026 canlı ölçümle doğrulandı,
-    # ikisi de 8000 TPM) - tek modelin tüm 17 kaynağı karşılayamaması
-    # (bkz. groq_pool.py docstring) buradan çözülür. Kaynak->model statik
-    # ataması YOK, PooledGroqAnalyzer her çağrıda dinamik seçer. qwen/
-    # qwen3.6-27b BİLİNÇLİ OLARAK YOK - content içine <think> gömüyor,
-    # mevcut JSON parser'ı kırar (eski llama-3.1-8b-instant felaketiyle aynı
-    # sınıf hata). Tek eleman verilirse eski tek-model davranışı korunur.
+    # Haber analizinin dağıtıldığı Groq modelleri (virgülle ayrılmış). Kotaları bağımsızdır,
+    # model her çağrıda dinamik seçilir (bkz. groq_pool.py). qwen3.6-27b BİLİNÇLİ OLARAK YOK:
+    # content içine <think> gömüyor, JSON ayrıştırmayı kırar.
     groq_model_pool: str = "openai/gpt-oss-20b,qwen/qwen3.8-27b"
-    # Taşma katmanı (7 Eki 2026): iki birincil model günlük kotada (TPD) tükenince
-    # devreye girer. Birincillerin TPD'si ~200K/model, günlük talep ~440K+ idi ->
-    # haberlerin ~%13'ü nötr-fallback'e düşüyordu. gpt-oss-120b AYRI bir TPD
-    # havuzu (RAG/sorgu genişletmeyle paylaşılır, o yüzden yalnız taşmada
-    # kullanılır). Boş bırakılırsa taşma kapanır.
+    # Taşma katmanı: birincil modellerin günlük kotası tükenince devreye girer. Soru Sor ve
+    # arama genişletmeyle paylaşılır, o yüzden yalnız taşmada kullanılır. Boş = kapalı.
     groq_overflow_model_pool: str = "openai/gpt-oss-120b"
     # Worker'ın taşma modelinde kayan 24 saatte harcayabileceği token üst sınırı.
     # 120b TPD ~200K ve RAG ile paylaşılıyor; kalan ~50K RAG'a bırakılır ki
     # üç model de dolsa bile soru-cevap hata vermesin (bu aşılırsa haberler
     # nötr-fallback'e düşer, RAG değil).
     groq_overflow_daily_token_budget: int = 150_000
-    # Groq ücretsiz planı 24 Ara 2026 itibarıyla model başına 100 İSTEK/gün (10/dk,
-    # 200K token/gün). Taşma modeli Soru Sor + arama genişletmeyle ortak: worker
-    # en çok bu kadarını kullanır, kalanı kullanıcı özelliklerine kalır.
+    # Groq ücretsiz planı model başına 100 İSTEK/gün (10/dk, 200K token/gün). Worker taşma
+    # modelinde en çok bu kadarını kullanır, kalanı kullanıcı özelliklerine kalır.
     groq_overflow_daily_request_budget: int = 20
     # Tek LLM isteğinde analiz edilen haber. 2 birincil model x 100 istek x 8 =
     # 1600 haber/gün; günlük alım tavanı 950 (test_source_portfolio.py).
@@ -153,10 +124,8 @@ class Settings(BaseSettings):
     # (DB'ye dokunmadan). Owner rolü API'den ASLA atanamaz — tek kaynak bu env
     # (veya DB'ye elle yazılan role='owner'). Bkz. auth_utils.has_owner_role.
     owner_emails: str = ""
-    # Bülten iptal linki HMAC secret'ı (12 Eyl 2026 güvenlik turu, bkz.
-    # adapters/api/subscription_tokens.py). Boşsa api_key kullanılır — ayrı
-    # tutmanın tek faydası API_KEY rotasyonunda eski maillerdeki iptal
-    # linklerinin kırılmaması.
+    # Bülten iptal linki HMAC secret'ı (bkz. adapters/api/subscription_tokens.py). Boşsa
+    # api_key kullanılır; ayrı tutmak API_KEY değişince eski maillerdeki linkleri korur.
     unsubscribe_token_secret: str = ""
 
     # ── Logging ────────────────────────────────────────────────────────────
@@ -230,8 +199,8 @@ class Settings(BaseSettings):
     search_recency_window_days: int = 30
 
     # Sorgudaki hiçbir kelime haberlerde geçmiyorsa anlamsal sonuç ancak bu skorun üstündeyse
-    # gösterilir. 25 Ara 2026'da canlı veride ölçüldü: anlamsız sorgular en çok 0,557 aldı,
-    # yabancı dildeki gerçek sorgular ("minimum wage", "terremoto") 0,58 ve üstü.
+    # gösterilir. Canlı veride ölçüldü: anlamsız sorgular en çok 0,557 aldı, yabancı dildeki
+    # gerçek sorgular ("minimum wage", "terremoto") 0,58 ve üstü.
     search_semantic_only_min_score: float = 0.57
 
     # ── Sorgu genişletme (LLM ile ilişkili terim üretme) ──────────────────────
@@ -240,24 +209,16 @@ class Settings(BaseSettings):
     search_query_expansion_enabled: bool = True
     search_query_expansion_daily_budget: int = 10   # süreç başına; gpt-oss-120b hakkı 100 istek/gün ve "Soru Sor" ile ortak
 
-    # ── RAG soru-cevap (roadmap #13) ────────────────────────────────────────
-    # Kanıt kapısı eşiği: hybrid_search/get_story_cluster skoru bu değerin
-    # altındaki adaylar Groq'a hiç gönderilmez (NewsService.answer_question).
-    # 0.5 varsayımıydı, 27 Ağu 2026'da canlı QA'da İLK gerçek kalibrasyon
-    # verisiyle 0.4'e indirildi: "İsrail Türkiye savaşı çıkar mı?" sorusuna
-    # doğrudan ilgili bir haber ("İsrailli bakandan Türkiye açıklaması!")
-    # arama sayfasında %46 (0.46) skorla listeleniyordu — gerçekten ilgili
-    # olduğu halde 0.5 eşiği yüzünden RAG'a hiç girmiyor, "bilgim yok"
-    # dönüyordu. Hâlâ TEK bir veri noktasına dayanıyor — daha fazla gerçek
-    # soruyla (özellikle alakasız adayların ne skorla geldiğini de gözlemleyip
-    # yanlış-pozitif riskini kontrol ederek) yeniden kalibre edilmeli.
+    # ── RAG soru-cevap ──────────────────────────────────────────────────────
+    # Kanıt kapısı eşiği: skoru bunun altındaki adaylar Groq'a gönderilmez. Tek bir gerçek
+    # örnekle kalibre edildi (doğrudan ilgili haber 0.46 alıyordu, 0.5 onu eliyordu); daha
+    # fazla soruyla yeniden kalibre edilmeli.
     rag_retrieval_threshold: float = 0.4
 
-    # RAG tam metin zenginleştirmesi (7 Eki 2026, spec 2026-10-07-rag-tam-metin-design.md).
-    # Kanıt paketindeki en iyi `rag_fetch_top_n` haberin makale gövdesi soru anında çekilir,
-    # soruyla en alakalı pasajlar (haber başına `rag_passage_token_budget` token) LLM'e verilir.
-    # 120b'de RAG payı ~50K token/gün: ham tam metin günde ~10 soruya mal olurdu, o yüzden pasaj
-    # seçimi şart. Metin DB'ye YAZILMAZ (telif kararı), yalnız kısa TTL'li cache'te yaşar.
+    # RAG tam metin zenginleştirmesi: en iyi `rag_fetch_top_n` haberin gövdesi soru anında
+    # çekilir, en alakalı pasajlar (haber başına `rag_passage_token_budget` token) LLM'e gider.
+    # Ham tam metin günlük kotayı ~10 soruda bitirirdi. Metin DB'ye YAZILMAZ (telif), yalnız
+    # kısa TTL'li cache'te yaşar.
     rag_fetch_enabled: bool = True                 # kapatma anahtarı (RAG_FETCH_ENABLED=false)
     rag_fetch_top_n: int = 2
     rag_passage_token_budget: int = 450            # haber başına
@@ -273,15 +234,14 @@ class Settings(BaseSettings):
     # Postgres'ten KALICI silme — yıkıcı, varsayılan kapalı, bilinçli açılmalı.
     db_retention_days: int = 0           # 0 = kapalı
     retention_hour_utc: int = 4          # newsletter'dan (05:00 UTC) önce çalışır
-    # Güvenlik günlüğü (security_events) saklama süresi — IP/e-posta/UA içerir,
-    # KVKK gereği sonsuz tutulmaz (13 Eyl 2026). 0 = temizleme kapalı.
+    # Güvenlik günlüğü saklama süresi — IP/e-posta/UA içerir, KVKK gereği sonsuz tutulmaz.
+    # 0 = temizleme kapalı.
     security_events_retention_days: int = 90
     usage_logs_retention_days: int = 90  # 0 = kapalı
 
-    # ── TLS sertifika izleme (16 Ara 2026) ──────────────────────────────────
-    # nginx'in SUNDUĞU sertifikanın kalan gününü ölçer (bkz. tls_expiry_job.py).
-    # Boş = kapalı (dev'de nginx yok); prod compose `nginx` verir. SNI adı
-    # FRONTEND_URL'nin host'undan türetilir.
+    # ── TLS sertifika izleme ────────────────────────────────────────────────
+    # nginx'in SUNDUĞU sertifikanın kalan gününü ölçer (bkz. tls_expiry_job.py). Boş = kapalı
+    # (dev'de nginx yok); prod compose `nginx` verir. SNI adı FRONTEND_URL'nin host'undan gelir.
     tls_probe_host: str = ""
     tls_probe_port: int = 443
     tls_probe_interval_seconds: int = 6 * 3600
@@ -348,8 +308,7 @@ class Settings(BaseSettings):
         if not self.session_cookie_secure:
             problems.append("SESSION_COOKIE_SECURE=false — prod'da True olmalı")
         if not _is_public_url(self.frontend_url):
-            # 24 Ara 2026: worker'a FRONTEND_URL hiç geçilmemişti, maillerdeki
-            # "siteye git"/"aboneliği iptal et" linkleri localhost'a gidiyordu.
+            # Boş/yanlışsa maillerdeki linkler localhost'a gider.
             problems.append("FRONTEND_URL boş/localhost — mail linkleri kırık olur")
         if problems:
             raise ValueError(
