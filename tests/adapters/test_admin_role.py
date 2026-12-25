@@ -186,15 +186,11 @@ def test_admin_endpoint_accessible_with_admin_session(app_client):
     admin = _make_user(is_admin=True)
     app_client.app.dependency_overrides[get_optional_user] = lambda: admin
     app_client.app.dependency_overrides[get_db] = lambda: MagicMock()
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_usage_stats.return_value = []
-            MockRepo.return_value = repo
-            resp = app_client.get("/admin/usage")
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_usage_stats.return_value = []
+        MockRepo.return_value = repo
+        resp = app_client.get("/admin/usage")
 
     assert resp.status_code == 200
 
@@ -204,15 +200,11 @@ def test_admin_endpoint_accessible_with_moderator_session(app_client):
     moderator = _make_user(role=UserRole.MODERATOR)
     app_client.app.dependency_overrides[get_optional_user] = lambda: moderator
     app_client.app.dependency_overrides[get_db] = lambda: MagicMock()
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
-            repo = MagicMock()
-            repo.get_usage_stats.return_value = []
-            MockRepo.return_value = repo
-            resp = app_client.get("/admin/usage")
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo:
+        repo = MagicMock()
+        repo.get_usage_stats.return_value = []
+        MockRepo.return_value = repo
+        resp = app_client.get("/admin/usage")
 
     assert resp.status_code == 200
 
@@ -222,14 +214,10 @@ def test_sponsor_write_rejected_for_moderator_session(app_client):
     moderator = _make_user(role=UserRole.MODERATOR)
     app_client.app.dependency_overrides[get_optional_user] = lambda: moderator
     app_client.app.dependency_overrides[get_db] = lambda: MagicMock()
-    try:
-        resp = app_client.post("/admin/sponsors", json={
-            "name": "X", "url": "https://x.com", "message": "m",
-            "active_from": "2026-01-01T00:00:00Z", "active_until": "2026-02-01T00:00:00Z",
-        })
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_db, None)
+    resp = app_client.post("/admin/sponsors", json={
+        "name": "X", "url": "https://x.com", "message": "m",
+        "active_from": "2026-01-01T00:00:00Z", "active_until": "2026-02-01T00:00:00Z",
+    })
 
     assert resp.status_code == 403
 
@@ -237,10 +225,7 @@ def test_sponsor_write_rejected_for_moderator_session(app_client):
 def test_admin_endpoint_403_for_regular_user_session(app_client):
     user = _make_user(is_admin=False)
     app_client.app.dependency_overrides[get_optional_user] = lambda: user
-    try:
-        resp = app_client.get("/admin/usage")
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
+    resp = app_client.get("/admin/usage")
 
     assert resp.status_code == 403
 

@@ -1,10 +1,8 @@
-"""Güvenlik günlüğüne olay yazan tek yardımcı (13 Eylül 2026).
+"""Güvenlik günlüğüne olay yazan tek yardımcı.
 
-Router'lar bir satırla çağırır; IP / user-agent / request_id / path istekten
-otomatik alınır. Fail-open: yazılamazsa (tablo henüz yok, DB hatası) istek
-bozulmaz, sadece loglanır — projenin "exception yut, logla, fallback" ilkesi.
-İmza gizli bilgi (parola, token, anahtar) taşımaya izin vermez: sadece
-e-posta, kullanıcı id'si ve kısa bir `detail` metni.
+IP / user-agent / request_id / path istekten otomatik alınır. Fail-open: yazılamazsa
+istek bozulmaz, sadece loglanır. Parola, token, anahtar ASLA yazılmaz: sadece e-posta,
+kullanıcı id'si ve kısa bir `detail` metni.
 """
 
 import logging

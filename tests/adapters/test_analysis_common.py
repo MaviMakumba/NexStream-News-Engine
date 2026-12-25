@@ -1,12 +1,5 @@
-"""build_analysis_prompt sözleşme + boyut regresyon testleri.
-
-31 Ağu 2026 (roadmap #25): şablon metni TPD maliyetini düşürmek için
-sıkıştırıldı. Bu test iki şeyi garanti eder: (1) sıkıştırma alan sözleşmesini
-bozmadı — GroqAnalyzer/HuggingFaceAnalyzer'ın parse_analysis_json'a
-beklediği her alan hâlâ prompt'ta açıkça isteniyor, (2) şablon tekrar
-şişmesin diye sabit bir karakter bütçesi altında kalıyor (makale
-içeriğinden bağımsız kısım — [:1000] kırpması olmadan ölçülür).
-"""
+"""build_analysis_prompt: her alan prompt'ta istenir ve sabit şablon karakter bütçesini
+aşmaz (şablon her Groq çağrısında token yakar)."""
 from src.adapters.analysis.common import build_analysis_prompt
 
 # Şablonun kendisi (makale metni olmadan) — bu, her Groq çağrısında tekrarlanan

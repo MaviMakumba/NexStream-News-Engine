@@ -1,9 +1,5 @@
-"""Güvenlik günlüğü olaylarının router'lardan yazıldığını doğrular (13 Eylül 2026).
-
-Her test `record_security_event`'i ilgili router modülünde mock'lar ve doğru
-category/event_type/email/user_id/detail ile çağrıldığını kontrol eder. IP/UA/
-request_id doldurma zaten test_security_audit.py'de doğrulanıyor.
-"""
+"""Router'lar güvenlik olaylarını doğru category/event_type/email/user_id/detail ile
+yazar. IP/UA/request_id doldurma test_security_audit.py'de."""
 
 from unittest.mock import MagicMock, patch, ANY
 
@@ -29,10 +25,6 @@ def _override_user(app_client, user):
     app_client.app.dependency_overrides[get_current_user] = lambda: user
     app_client.app.dependency_overrides[get_optional_user] = lambda: user
     app_client.app.dependency_overrides[get_db] = lambda: MagicMock()
-
-
-def _clear(app_client):
-    app_client.app.dependency_overrides.clear()
 
 
 def _kwargs(mock):
@@ -91,14 +83,11 @@ def test_forgot_password_records_request_regardless_of_account_existence(app_cli
 def test_role_change_records_actor_and_target(app_client):
     admin = _user(id=1, email="admin@example.com", role=UserRole.ADMIN)
     _override_user(app_client, admin)
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo, \
-             patch("src.adapters.api.routers.admin_router.record_security_event") as rec:
-            MockRepo.return_value.get_by_id.return_value = _user(id=5, email="target@example.com")
-            MockRepo.return_value.update_role.return_value = True
-            r = app_client.patch("/admin/users/5/role", json={"role": "moderator"})
-    finally:
-        _clear(app_client)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo, \
+         patch("src.adapters.api.routers.admin_router.record_security_event") as rec:
+        MockRepo.return_value.get_by_id.return_value = _user(id=5, email="target@example.com")
+        MockRepo.return_value.update_role.return_value = True
+        r = app_client.patch("/admin/users/5/role", json={"role": "moderator"})
     assert r.status_code == 200
     assert rec.call_args.args[2:] == (EventCategory.ADMIN, EventType.ROLE_CHANGED)
     kw = _kwargs(rec)
@@ -109,14 +98,11 @@ def test_role_change_records_actor_and_target(app_client):
 def test_ban_records_event(app_client):
     admin = _user(id=1, email="admin@example.com", role=UserRole.ADMIN)
     _override_user(app_client, admin)
-    try:
-        with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo, \
-             patch("src.adapters.api.routers.admin_router.record_security_event") as rec:
-            MockRepo.return_value.get_by_id.return_value = _user(id=5, email="target@example.com")
-            MockRepo.return_value.set_active.return_value = True
-            r = app_client.patch("/admin/users/5/active", json={"is_active": False})
-    finally:
-        _clear(app_client)
+    with patch("src.adapters.api.routers.admin_router.UserRepository") as MockRepo, \
+         patch("src.adapters.api.routers.admin_router.record_security_event") as rec:
+        MockRepo.return_value.get_by_id.return_value = _user(id=5, email="target@example.com")
+        MockRepo.return_value.set_active.return_value = True
+        r = app_client.patch("/admin/users/5/active", json={"is_active": False})
     assert r.status_code == 200
     assert rec.call_args.args[2:] == (EventCategory.ADMIN, EventType.USER_BANNED)
 
@@ -141,18 +127,15 @@ def test_account_deletion_is_recorded(app_client):
     """18 Eylül 2026 kullanıcı bulgusu: hesap silme (DELETE /account) güvenlik
     günlüğüne hiç yazılmıyordu — 14 olay tipi arasında ACCOUNT_DELETED yoktu."""
     _override_user(app_client, _user(id=7, email="silinecek@test.com"))
-    try:
-        with patch("src.adapters.api.routers.account_router.verify_password", return_value=True), \
-             patch("src.adapters.api.routers.account_router.UserRepository") as MockUserRepo, \
-             patch("src.adapters.api.routers.account_router.SubscriberRepository"), \
-             patch("src.adapters.api.routers.account_router.PushSubscriptionRepository"), \
-             patch("src.adapters.api.routers.account_router.record_security_event") as rec:
-            user_repo = MagicMock()
-            user_repo.delete_user.return_value = True
-            MockUserRepo.return_value = user_repo
-            resp = app_client.request("DELETE", "/account", json={"password": "correct"})
-    finally:
-        _clear(app_client)
+    with patch("src.adapters.api.routers.account_router.verify_password", return_value=True), \
+         patch("src.adapters.api.routers.account_router.UserRepository") as MockUserRepo, \
+         patch("src.adapters.api.routers.account_router.SubscriberRepository"), \
+         patch("src.adapters.api.routers.account_router.PushSubscriptionRepository"), \
+         patch("src.adapters.api.routers.account_router.record_security_event") as rec:
+        user_repo = MagicMock()
+        user_repo.delete_user.return_value = True
+        MockUserRepo.return_value = user_repo
+        resp = app_client.request("DELETE", "/account", json={"password": "correct"})
 
     assert resp.status_code == 200
     rec.assert_called_once()
@@ -164,13 +147,10 @@ def test_account_deletion_is_recorded(app_client):
 
 def test_api_key_generation_and_revocation_recorded(app_client):
     _override_user(app_client, _user(id=3))
-    try:
-        with patch("src.adapters.api.routers.account_router.UserRepository"), \
-             patch("src.adapters.api.routers.account_router.record_security_event") as rec:
-            app_client.post("/account/api-key")
-            app_client.delete("/account/api-key")
-    finally:
-        _clear(app_client)
+    with patch("src.adapters.api.routers.account_router.UserRepository"), \
+         patch("src.adapters.api.routers.account_router.record_security_event") as rec:
+        app_client.post("/account/api-key")
+        app_client.delete("/account/api-key")
     types = [c.args[3] for c in rec.call_args_list]
     assert types == [EventType.API_KEY_GENERATED, EventType.API_KEY_REVOKED]
     assert all(c.args[2] == EventCategory.ACCESS for c in rec.call_args_list)
@@ -198,17 +178,14 @@ def test_security_events_endpoint_requires_moderator(app_client):
 def test_security_events_endpoint_filters_and_serializes(app_client):
     from src.domain.models.security_event import SecurityEvent
     app_client.app.dependency_overrides[get_db] = lambda: MagicMock()
-    try:
-        with patch("src.adapters.api.routers.admin_router.SecurityEventRepository") as MockRepo:
-            MockRepo.return_value.query.return_value = [SecurityEvent(
-                id=1, category="auth", event_type="login_failure", email="a@x.com", ip="1.2.3.4",
-                user_agent="UA", request_id="rid", path="/auth/login", detail=None,
-                created_at=datetime(2026, 9, 12, 11, 22, tzinfo=timezone.utc),
-            )]
-            r = app_client.get("/admin/security-events?email=a@x.com&ip=1.2.3.4&event_type=login_failure&hours=24&limit=50",
-                               headers=API_KEY)
-    finally:
-        _clear(app_client)
+    with patch("src.adapters.api.routers.admin_router.SecurityEventRepository") as MockRepo:
+        MockRepo.return_value.query.return_value = [SecurityEvent(
+            id=1, category="auth", event_type="login_failure", email="a@x.com", ip="1.2.3.4",
+            user_agent="UA", request_id="rid", path="/auth/login", detail=None,
+            created_at=datetime(2026, 9, 12, 11, 22, tzinfo=timezone.utc),
+        )]
+        r = app_client.get("/admin/security-events?email=a@x.com&ip=1.2.3.4&event_type=login_failure&hours=24&limit=50",
+                           headers=API_KEY)
     assert r.status_code == 200
     kw = MockRepo.return_value.query.call_args.kwargs
     assert kw["email"] == "a@x.com" and kw["ip"] == "1.2.3.4" and kw["event_type"] == "login_failure" and kw["limit"] == 50
@@ -245,17 +222,14 @@ def test_unsubscribe_link_with_invalid_token_recorded_valid_is_not(app_client):
     repo = MagicMock(); repo.deactivate.return_value = True
     app_client.app.dependency_overrides[_get_repo] = lambda: repo
     app_client.app.dependency_overrides[get_db] = lambda: MagicMock()
-    try:
-        with patch("src.adapters.api.routers.subscription_router.record_security_event") as rec:
-            app_client.get("/subscriptions/unsubscribe?email=a@example.com&token=forged")
-            assert rec.call_args.args[2:] == (EventCategory.ABUSE, EventType.UNSUBSCRIBE_TOKEN_INVALID)
-            assert _kwargs(rec)["email"] == "a@example.com"
-            rec.reset_mock()
-            good = make_unsubscribe_token("a@example.com")
-            app_client.get(f"/subscriptions/unsubscribe?email=a@example.com&token={good}")
-            rec.assert_not_called()      # başarılı iptal gürültü — kaydedilmez
-    finally:
-        _clear(app_client)
+    with patch("src.adapters.api.routers.subscription_router.record_security_event") as rec:
+        app_client.get("/subscriptions/unsubscribe?email=a@example.com&token=forged")
+        assert rec.call_args.args[2:] == (EventCategory.ABUSE, EventType.UNSUBSCRIBE_TOKEN_INVALID)
+        assert _kwargs(rec)["email"] == "a@example.com"
+        rec.reset_mock()
+        good = make_unsubscribe_token("a@example.com")
+        app_client.get(f"/subscriptions/unsubscribe?email=a@example.com&token={good}")
+        rec.assert_not_called()      # başarılı iptal gürültü — kaydedilmez
 
 
 def test_enterprise_export_recorded_with_format_and_rows(app_client):
@@ -266,11 +240,8 @@ def test_enterprise_export_recorded_with_format_and_rows(app_client):
     app_client.app.dependency_overrides[check_tier_limit] = lambda: ent
     app_client.app.dependency_overrides[get_news_service] = lambda: svc
     app_client.app.dependency_overrides[get_db] = lambda: MagicMock()
-    try:
-        with patch("src.adapters.api.routers.v1.news_router_v1.record_security_event") as rec:
-            r = app_client.get("/api/v1/news/export?format=json")
-    finally:
-        _clear(app_client)
+    with patch("src.adapters.api.routers.v1.news_router_v1.record_security_event") as rec:
+        r = app_client.get("/api/v1/news/export?format=json")
     assert r.status_code == 200
     assert rec.call_args.args[2:] == (EventCategory.ACCESS, EventType.DATA_EXPORT)
     kw = _kwargs(rec)
@@ -312,11 +283,8 @@ def test_webhook_tier_change_recorded(app_client):
 def test_sponsor_mutations_recorded_as_admin_data_changed(app_client):
     db = MagicMock(); orm = MagicMock(); db.get.return_value = orm
     app_client.app.dependency_overrides[get_db] = lambda: db
-    try:
-        with patch("src.adapters.api.routers.admin_router.record_security_event") as rec:
-            r = app_client.delete("/admin/sponsors/3/permanent", headers=API_KEY)
-    finally:
-        _clear(app_client)
+    with patch("src.adapters.api.routers.admin_router.record_security_event") as rec:
+        r = app_client.delete("/admin/sponsors/3/permanent", headers=API_KEY)
     assert r.status_code == 200
     assert rec.call_args.args[2:] == (EventCategory.ADMIN, EventType.ADMIN_DATA_CHANGED)
     assert "sponsor" in _kwargs(rec)["detail"] and "3" in _kwargs(rec)["detail"] and "delete" in _kwargs(rec)["detail"]

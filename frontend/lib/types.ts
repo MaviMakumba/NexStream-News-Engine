@@ -185,9 +185,7 @@ export interface Sponsor {
   is_active: boolean;
 }
 
-// v2.10 — /contact formundan gelen mesajlar (roadmap #26). E-posta spam'e
-// düşse/gecikse bile mesaj burada (admin panelde) görülebilir kalır.
-// Güvenlik günlüğü satırı (13 Eyl 2026) — backend security_events.
+// Güvenlik günlüğü satırı — backend security_events.
 export interface SecurityEvent {
   id: number;
   category: "auth" | "access" | "abuse" | "admin";
@@ -213,7 +211,7 @@ export interface ContactMessage {
   created_at: string;
 }
 
-// v2.6 — RAG soru-cevap (roadmap #13).
+// Soru-cevap.
 export interface AskMessage {
   role: "user" | "assistant";
   content: string;

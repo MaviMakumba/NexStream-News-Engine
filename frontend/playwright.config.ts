@@ -12,7 +12,7 @@ export default defineConfig({
   reporter: [["list"]],
   use: {
     baseURL: "http://localhost:3100",
-    // Chromium indirmesi bu ortamda güvenilmez (bkz. CLAUDE.md) — kuruluysa PW_CHROME ile göster.
+    // Chromium indirmesi güvenilmez olabilir — kurulu tarayıcıyı PW_CHROME ile göster.
     launchOptions: process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {},
   },
   webServer: {

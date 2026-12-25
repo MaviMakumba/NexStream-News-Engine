@@ -3,37 +3,14 @@
 RAG soru-cevap adapter'ı — kanıt paketinden TEK bir Groq çağrısıyla
 yapılandırılmış bir sentez üretir (coverage/answer/used_sources).
 
-GroqAnalyzer'daki rate-limit/retry HTTP deseninin (429 → Retry-After bekle,
-5 deneme) birebir aynısı, ayrı bir prompt/parse mantığıyla (rag_common.py).
+GroqAnalyzer'dan bilinçli iki farkı var:
+- Sessiz nötr fallback YOK: başarısızlıkta QuestionAnsweringError fırlatılır. Uydurulmuş
+  bir cevap, açık bir hatadan kötüdür.
+- 429'da BEKLEMEZ, hemen hata döner: kullanıcının HTTP isteği içinde çalışır,
+  Retry-After ise dakikalar sürebilir.
 
-AnalysisPort'un aksine SESSİZ NÖTR FALLBACK YOK: tüm denemeler başarısız
-olursa QuestionAnsweringError fırlatılır — bir soruya "kibarca uydurulmuş"
-bir cevap vermek, açık bir hata vermekten daha kötü (bkz. spec "Amaç").
-
-26 Ağu 2026'da canlıda bulunan bug: bu adapter ilk halinde GroqAnalyzer'ın
-429 → Retry-After bekle deseni birebir kopyalanmıştı. GroqAnalyzer arka plan
-worker'ında çalıştığı için bu doğru — ama bu adapter SENKRON bir kullanıcı
-HTTP isteğinin (POST /api/v1/news/ask) içinde çalışıyor. Groq'un TPD rate
-limit'i gözlemlenen Retry-After değerleri 3-7+ dakika (bkz. CLAUDE.md) —
-bunu olduğu gibi `time.sleep()` ile beklemek kullanıcıyı dakikalarca
-"Düşünüyor..." ekranında askıda bırakıyordu (canlıda doğrulandı). Bu yüzden
-429'da BEKLEMEDEN hemen QuestionAnsweringError fırlatılır (fail-fast) —
-kullanıcı birkaç saniye içinde net bir hata görüp isterse tekrar dener.
-
-27 Ağu 2026'da canlıda bulunan İKİNCİ bug (roadmap #23'ün spike'ı buradan
-çözüldü): bu adapter GroqAnalyzer (worker, 17 kaynak sürekli akış) ile AYNI
-modeli (openai/gpt-oss-20b) kullanıyordu. Groq'un günlük token kotası (TPD)
-MODEL BAŞINA ayrı bir havuz — resmi rate-limit dokümantasyonundaki tabloda
-her model farklı bir TPD sayısıyla listeleniyor (aynı sayı olsa bile ayrı
-sayaçlar — canlı ortamda iki modele art arda istek atılıp
-`x-ratelimit-remaining-requests` header'ının HER model için BAĞIMSIZ
-azaldığı doğrulandı, bkz. CLAUDE.md). Worker'ın sürekli tükettiği paylaşımlı
-havuz RAG'a neredeyse hiç pay bırakmıyordu (canlıda aynı gün içinde 3 ayrı
-429→503 gözlemlendi — "soru sor" kullanıcıya kalıcı bozuk gibi görünüyordu).
-Çözüm: RAG'ı `openai/gpt-oss-120b`'ye taşımak — AYRI bir TPD havuzu açıyor,
-aynı gpt-oss ailesinde kalındığı için `message.reasoning`/`content` ayrımı
-korunuyor (qwen ailesi `<think>`'i content'e gömüp JSON parse'ı bozuyor,
-bkz. CLAUDE.md "Groq modelleri" notu — o yüzden qwen'e GEÇİLMEDİ).
+Ayrı bir model kullanır: Groq kotası model başınadır, worker'la aynı modelde Soru Sor'a
+pay kalmıyordu.
 """
 
 import json
@@ -54,9 +31,7 @@ logger = logging.getLogger(__name__)
 class GroqQuestionAnswerer(QuestionAnsweringPort):
     def __init__(self):
         self.api_key = settings.groq_api_key
-        # GroqAnalyzer'dan (openai/gpt-oss-20b) BİLİNÇLİ olarak farklı — aynı
-        # modeli paylaşmak worker'ın sürekli tükettiği TPD havuzunu RAG'la
-        # paylaştırıp aç bırakıyordu, bkz. modül docstring'i "27 Ağu 2026".
+        # Worker'ın modelinden BİLİNÇLİ olarak farklı (bkz. modül docstring'i).
         self.model = "openai/gpt-oss-120b"
         self.api_url = "https://api.groq.com/openai/v1/chat/completions"
 
@@ -92,9 +67,7 @@ class GroqQuestionAnswerer(QuestionAnsweringPort):
 
                 if r.status_code == 429:
                     groq_rate_limit_total.inc()
-                    # Fail-fast: Retry-After'ı BEKLEME (bkz. modül docstring'i,
-                    # 26 Ağu 2026 canlı bug'ı). Interaktif bir istek dakikalarca
-                    # askıda kalamaz — kullanıcı hemen net bir hata görmeli.
+                    # Fail-fast: Retry-After'ı BEKLEME, kullanıcı ekranda bekliyor.
                     logger.warning(
                         "Groq rate limit (soru-cevap) — interaktif istek beklemeden başarısız sayılıyor"
                     )

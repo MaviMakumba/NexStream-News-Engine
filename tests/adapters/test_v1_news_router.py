@@ -2,6 +2,7 @@ import pytest
 from unittest.mock import MagicMock
 from src.domain.models.article import Article
 from datetime import datetime, timezone
+from tests.support import override_news_service
 
 
 def make_article(article_id: int):
@@ -19,24 +20,12 @@ def make_article(article_id: int):
     )
 
 
-def _override(app_client, mock_service):
-    from src.dependencies import get_news_service
-    app_client.app.dependency_overrides[get_news_service] = lambda: mock_service
-
-
-def _clear(app_client):
-    app_client.app.dependency_overrides.clear()
-
-
 def test_v1_news_first_page(app_client):
     articles = [make_article(i) for i in range(10, 0, -1)]
     mock_service = MagicMock()
     mock_service.list_news_paginated.return_value = articles
-    _override(app_client, mock_service)
-    try:
-        r = app_client.get("/api/v1/news?limit=10")
-    finally:
-        _clear(app_client)
+    override_news_service(app_client, mock_service)
+    r = app_client.get("/api/v1/news?limit=10")
 
     assert r.status_code == 200
     data = r.json()
@@ -49,11 +38,8 @@ def test_v1_news_page_fields(app_client):
     articles = [make_article(i) for i in range(5, 0, -1)]
     mock_service = MagicMock()
     mock_service.list_news_paginated.return_value = articles
-    _override(app_client, mock_service)
-    try:
-        r = app_client.get("/api/v1/news?limit=5")
-    finally:
-        _clear(app_client)
+    override_news_service(app_client, mock_service)
+    r = app_client.get("/api/v1/news?limit=5")
 
     data = r.json()
     assert data["count"] == 5
@@ -67,11 +53,8 @@ def test_v1_news_next_cursor_set_when_more(app_client):
     articles = [make_article(i) for i in range(11, 0, -1)]
     mock_service = MagicMock()
     mock_service.list_news_paginated.return_value = articles
-    _override(app_client, mock_service)
-    try:
-        r = app_client.get("/api/v1/news?limit=10")
-    finally:
-        _clear(app_client)
+    override_news_service(app_client, mock_service)
+    r = app_client.get("/api/v1/news?limit=10")
 
     data = r.json()
     from src.domain.news_cursor import encode_cursor
@@ -83,11 +66,8 @@ def test_v1_news_next_cursor_set_when_more(app_client):
 def test_v1_news_cursor_passed_to_service(app_client):
     mock_service = MagicMock()
     mock_service.list_news_paginated.return_value = []
-    _override(app_client, mock_service)
-    try:
-        app_client.get("/api/v1/news?limit=5&cursor=1758000000000000_20")
-    finally:
-        _clear(app_client)
+    override_news_service(app_client, mock_service)
+    app_client.get("/api/v1/news?limit=5&cursor=1758000000000000_20")
 
     expected = (datetime.fromtimestamp(1758000000, tz=timezone.utc), 20)
     mock_service.list_news_paginated.assert_called_once_with(6, expected, None, None, None, None)
@@ -98,11 +78,8 @@ def test_v1_news_legacy_numeric_cursor_resolved_via_article(app_client):
     mock_service = MagicMock()
     mock_service.list_news_paginated.return_value = []
     mock_service.cursor_for_article_id.return_value = (datetime(2026, 5, 26, tzinfo=timezone.utc), 20)
-    _override(app_client, mock_service)
-    try:
-        r = app_client.get("/api/v1/news?limit=5&cursor=20")
-    finally:
-        _clear(app_client)
+    override_news_service(app_client, mock_service)
+    r = app_client.get("/api/v1/news?limit=5&cursor=20")
 
     assert r.status_code == 200
     mock_service.cursor_for_article_id.assert_called_once_with(20)
@@ -110,11 +87,8 @@ def test_v1_news_legacy_numeric_cursor_resolved_via_article(app_client):
 
 def test_v1_news_garbage_cursor_is_400(app_client):
     mock_service = MagicMock()
-    _override(app_client, mock_service)
-    try:
-        r = app_client.get("/api/v1/news?cursor=abc")
-    finally:
-        _clear(app_client)
+    override_news_service(app_client, mock_service)
+    r = app_client.get("/api/v1/news?cursor=abc")
 
     assert r.status_code == 400
 
@@ -122,11 +96,8 @@ def test_v1_news_garbage_cursor_is_400(app_client):
 def test_v1_news_filters_passed_to_service(app_client):
     mock_service = MagicMock()
     mock_service.list_news_paginated.return_value = []
-    _override(app_client, mock_service)
-    try:
-        app_client.get("/api/v1/news?limit=5&source=TRT+Haber&sentiment=Positive&topic=Sports")
-    finally:
-        _clear(app_client)
+    override_news_service(app_client, mock_service)
+    app_client.get("/api/v1/news?limit=5&source=TRT+Haber&sentiment=Positive&topic=Sports")
 
     mock_service.list_news_paginated.assert_called_once_with(6, None, "TRT Haber", "Positive", "Sports", None)
 
@@ -134,11 +105,8 @@ def test_v1_news_filters_passed_to_service(app_client):
 def test_v1_news_min_quality_passed_to_service(app_client):
     mock_service = MagicMock()
     mock_service.list_news_paginated.return_value = []
-    _override(app_client, mock_service)
-    try:
-        app_client.get("/api/v1/news?limit=5&min_quality=0.5")
-    finally:
-        _clear(app_client)
+    override_news_service(app_client, mock_service)
+    app_client.get("/api/v1/news?limit=5&min_quality=0.5")
 
     mock_service.list_news_paginated.assert_called_once_with(6, None, None, None, None, 0.5)
 

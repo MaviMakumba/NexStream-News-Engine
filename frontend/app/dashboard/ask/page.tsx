@@ -1,8 +1,7 @@
 "use client";
 
-// RAG soru-cevap sayfası (roadmap #13). Genel sohbet ile habere özel sohbet
-// (?articleId=N) TAMAMEN ayrı state'lerde tutulur — sayfa yenilenince/kapanınca
-// kaybolur (bilinçli karar, kalıcı sohbet geçmişi YOK, bkz. spec "Kapsam dışı").
+// Genel sohbet ile habere özel sohbet (?articleId=N) ayrı state'lerde tutulur;
+// geçmiş bilinçli olarak saklanmaz, sayfa yenilenince kaybolur.
 
 import { errorText } from "@/lib/errors";
 import { useEffect, useRef, useState } from "react";
@@ -61,21 +60,12 @@ export default function AskPage() {
 
   const sessionId: SessionId = articleId != null ? (`article:${articleId}` as const) : "general";
   const messages = sessions[sessionId] ?? [];
-  // "Haberdar et" önerisi için takip edilecek konu SOHBETİN İLK sorusundan
-  // gelir, o an kanıtsız kalan son mesajdan DEĞİL — 27 Ağu 2026'da canlıda
-  // bulundu: çok turlu bir sohbette "sence tekrar yükselir mi?" gibi bir
-  // takip sorusu tek başına hiçbir konu bilgisi taşımıyor, keyword olarak
-  // eklenince tamamen işlevsiz kalıyordu. İlk soru genelde asıl konuyu
-  // taşır, takipler ona atıfla devam eder.
+  // Takip konusu sohbetin İLK sorusundan gelir: "sence tekrar yükselir mi?" gibi
+  // bir takip sorusu tek başına konu taşımaz.
   const topicKeyword = messages.find((m) => m.role === "user")?.content ?? "";
 
-  // İlk mount'ta messages.length zaten 0'dan değişir (effect dependency
-  // array'i ilk render'da da bir kere çalışır) — boş bir sohbette "en alta
-  // kaydır" yapılacak bir şey yokken sayfa navigasyonunda kullanıcıyı
-  // hafifçe aşağı kaydırıyordu (18 Eylül 2026, kullanıcı bulgusu: "Soru
-  // Sor"a basınca sayfa normalden aşağı atıyor). `block: "nearest"` ayrıca
-  // sadece mesaj listesinin kendi scroll container'ını kaydırır, sayfanın
-  // geri kalanını etkilemez.
+  // Boş sohbette kaydırma: effect ilk render'da da çalışır ve sayfayı aşağı
+  // atardı. `block: "nearest"` yalnız mesaj listesini kaydırır.
   const isFirstRender = useRef(true);
   useEffect(() => {
     if (isFirstRender.current) { isFirstRender.current = false; return; }

@@ -1,12 +1,7 @@
 "use client";
 
-// Paylaşılan footer — 18 Eylül 2026'ya kadar sadece anasayfada (page.tsx
-// içine gömülü) vardı, kullanıcı bulgusu: /privacy, /terms, /contact gibi
-// arama motorundan doğrudan gelinebilecek public sayfalarda site keşfi için
-// hiçbir yol yoktu. Bilinçli olarak dashboard/hesabım/admin gibi giriş
-// gerektiren "app" sayfalarına EKLENMEDİ — yoğun/işlevsel ekranlarda footer
-// eklemek çoğu profesyonel SaaS'ta (Gmail, Notion, Linear) yapılmayan bir
-// şey, gereksiz kalabalık.
+// Herkese açık sayfaların footer'ı. Giriş gerektiren ekranlara (panel, hesap,
+// admin) bilinçli olarak eklenmez.
 
 import { BASE } from "@/lib/api";
 import { useSettings } from "@/lib/settings-context";
@@ -23,9 +18,7 @@ export function Footer() {
         <span style={{ fontSize: "0.82rem", color: "var(--text3)" }}>
           © 2026 <span style={{ fontWeight: 700, color: "var(--accent)" }}>NexStream</span> — {t.footerTagline}
         </span>
-        {/* flexWrap: dar ekranda 7 link tek satıra sığmıyordu, body'deki
-            global overflow-x:hidden taşan kısmı sayfa kaydırmasına
-            çevirmek yerine kırpıyordu (18 Eylül 2026). */}
+        {/* flexWrap: dar ekranda linkler tek satıra sığmaz, taşan kısım kırpılırdı. */}
         <div style={{ display: "flex", gap: "10px 24px", flexWrap: "wrap" }}>
           {[
             { label: t.dashboard, href: "/dashboard" },

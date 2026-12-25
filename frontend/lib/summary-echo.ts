@@ -1,8 +1,6 @@
-// Kart özeti başlığın yankısı mı? Bazı kaynakların RSS'i açıklama vermiyor (teaser =
-// başlık; Sözcü'de son 500 haberin ~%44'ü) — LLM'in özetleyecek yeni bilgisi yok, başlığı
-// aynen döndürüyor. Kartta aynı cümleyi iki kez göstermek yerine özeti saklarız.
-// Prompt uzatmak çözmez (girdide bilgi yok) ve her Groq çağrısına token bindirir.
-// Sınır: tam metin çekilene kadar (roadmap #18) yalnızca gösterim düzeyinde çözüm.
+// Kart özeti başlığın yankısı mı? Bazı RSS'ler açıklama vermez (teaser = başlık),
+// LLM'in özetleyecek yeni bilgisi olmaz ve başlığı aynen döndürür. Aynı cümleyi
+// iki kez göstermek yerine özeti saklarız; prompt uzatmak bunu çözmez.
 
 const norm = (s: string): string[] =>
   s.toLocaleLowerCase("tr").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);

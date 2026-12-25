@@ -268,7 +268,7 @@ def test_embedder_olunce_dedup_fail_open_davranir():
     repo, embedder = make_repo()
     repo._mock_collection.count.return_value = 5
     embedder.embed_text.side_effect = EmbeddingServiceError("servis yok")
-    assert repo.is_near_duplicate(make_article()) is False
+    assert repo.find_near_duplicate_source(make_article()) is None
 
 
 def test_embedder_olunce_toplu_indeksleme_de_patlamaz():

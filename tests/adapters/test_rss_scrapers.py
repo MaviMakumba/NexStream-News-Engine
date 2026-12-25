@@ -114,11 +114,7 @@ def test_base_scraper_respects_limit():
     assert len(articles) == 1
 
 # ── User-Agent header ─────────────────────────────────────────────────────────
-# AA (Anadolu Ajansı) WAF'ı bare "Mozilla/5.0" header'ını bot imzası olarak
-# tanıyıp bağlantıyı TLS seviyesinde reddediyor (9 Eylül 2026'da AA/AA Ekonomi
-# 9 gündür sessiz bulunduğunda canlı curl testiyle doğrulandı: bare UA ile 3/3
-# bağlantı reddi, gerçekçi tam tarayıcı UA'sıyla 3/3 başarı). Gerçekçi bir UA
-# tüm kaynaklarda kullanılmalı.
+# Çıplak "Mozilla/5.0" bot imzası sayılıp reddedilebiliyor (ör. AA).
 
 class _FakeResponse:
     def __init__(self, content=b"<rss></rss>"):

@@ -1,17 +1,5 @@
-"""Worker'ın Kafka kuyruğunda bayat scrape emirlerini atlaması + uzun işleme
-süresine rağmen consumer group'ta kalması.
-
-28 Eyl 2026'da prod taramasında bulundu: scheduler 10 dk'da bir 17 emir
-üretirken worker Groq rate-limit beklemeleri yüzünden bir kaynağı ~12 dk'da
-bitiriyordu — `news_updates`'ta 38.881 mesajlık, hiç erimeyen bir backlog
-birikmişti. Ayrıca aiokafka'nın varsayılan max_poll_interval_ms'i (5 dk) tek
-bir mesajın işlenme süresinden kısa olduğu için worker sürekli gruptan
-atılıyordu (rpk: STATE Empty, MEMBERS 0).
-
-Bir scrape emri "bu kaynağı ŞİMDİ tara" demek — eskimiş bir emri işlemek
-hiçbir şey kazandırmaz, aynı kaynak zaten sonraki scheduler turunda yeniden
-istenecek.
-"""
+"""Worker bayat scrape emirlerini atlar ve uzun işleme süresine rağmen consumer
+group'ta kalır. Eskimiş emri işlemek gereksiz: aynı kaynak sonraki turda yeniden istenir."""
 from unittest.mock import patch
 
 from src.adapters.messaging import kafka_consumer

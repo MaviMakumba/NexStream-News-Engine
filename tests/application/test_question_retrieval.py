@@ -1,10 +1,7 @@
-"""Doğal dilli soruda arama kalitesi (16 Eki 2026, "Beşiktaş Avrupa Ligi'nde kaç gol attı").
+"""Doğal dilli soruda arama kalitesi ("Beşiktaş Avrupa Ligi'nde kaç gol attı").
 
-Canlıda bulunan iki kök neden:
-1. Soru çerçevesi sözcükleri ("kaçıncı", "kaçta") skor bölenini şişiriyor ve SQL
-   aday havuzuna `%kac%` gibi alt dizilerle çöp haber sokuyordu.
-2. Konuyu belirleyen terim ("beşiktaş") küçük harfle yazılınca özel isim sayılmıyor,
-   "gol/lig/avrupa" gibi genel kelimelerle EŞİT ağırlıkta kalıyordu.
+1. Soru çerçevesi sözcükleri ("kaçıncı", "kaçta") skoru seyreltmez, aday havuzuna girmez.
+2. Konu terimi ("beşiktaş") küçük harfle yazılsa da genel kelimelerden ağır basar.
 """
 from datetime import datetime, timezone
 from unittest.mock import MagicMock

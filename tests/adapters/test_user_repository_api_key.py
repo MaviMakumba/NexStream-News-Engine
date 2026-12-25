@@ -1,25 +1,10 @@
-"""Kullanıcı API anahtarı saklama biçimi (12 Eylül 2026 güvenlik turu).
-
-`users.api_key` düz metin saklanıyordu — DB sızıntısında/yedek dosyasında tüm
-anahtarlar doğrudan kullanılabilir olurdu. Anahtar rastgele 24 byte
-(`secrets.token_urlsafe`) olduğu için bcrypt gibi yavaş bir hash gereksiz;
-SHA-256 yeterli ve kolon (String(64)) tam hex uzunluğunda. Ham anahtar sadece
-üretildiği yanıtta görünür, bir daha okunamaz.
-"""
+"""Kullanıcı API anahtarı DB'de yalnız SHA-256 hash olarak durur."""
 
 import hashlib
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
-from src.infrastructure.config.database import Base
 from src.adapters.repositories.user_repository import UserRepository, hash_api_key
 from src.adapters.repositories.orm_models import UserORM
-
-
-def _session():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    return sessionmaker(bind=engine)()
+from tests.support import make_session
 
 
 def _user(db):
@@ -36,7 +21,7 @@ def test_hash_api_key_is_sha256_hex():
 
 
 def test_set_api_key_stores_hash_not_raw_key():
-    db = _session()
+    db = make_session()
     row = _user(db)
     UserRepository(db).set_api_key(row.id, "nxs_raw-secret")
     db.refresh(row)
@@ -45,7 +30,7 @@ def test_set_api_key_stores_hash_not_raw_key():
 
 
 def test_get_by_api_key_resolves_raw_key():
-    db = _session()
+    db = make_session()
     row = _user(db)
     repo = UserRepository(db)
     repo.set_api_key(row.id, "nxs_raw-secret")
@@ -55,7 +40,7 @@ def test_get_by_api_key_resolves_raw_key():
 
 def test_get_by_api_key_rejects_stored_hash_as_credential():
     """DB'den sızan hash'in kendisi anahtar olarak KULLANILAMAMALI."""
-    db = _session()
+    db = make_session()
     row = _user(db)
     repo = UserRepository(db)
     repo.set_api_key(row.id, "nxs_raw-secret")
@@ -63,7 +48,7 @@ def test_get_by_api_key_rejects_stored_hash_as_credential():
 
 
 def test_set_api_key_none_revokes():
-    db = _session()
+    db = make_session()
     row = _user(db)
     repo = UserRepository(db)
     repo.set_api_key(row.id, "nxs_raw-secret")

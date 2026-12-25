@@ -61,11 +61,7 @@ def test_v1_search_clamps_free_tier_to_10(app_client):
     mock_service.hybrid_search.return_value = []
     app_client.app.dependency_overrides[get_news_service] = lambda: mock_service
     app_client.app.dependency_overrides[check_tier_limit] = lambda: _make_user(UserTier.FREE)
-    try:
-        app_client.post("/api/v1/news/search", json={"query": "test", "n_results": 50})
-    finally:
-        app_client.app.dependency_overrides.pop(get_news_service, None)
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    app_client.post("/api/v1/news/search", json={"query": "test", "n_results": 50})
     called_n_results = mock_service.hybrid_search.call_args[0][1]
     assert called_n_results == 10
 
@@ -75,11 +71,7 @@ def test_v1_search_clamps_anonymous_to_free_cap(app_client):
     mock_service.hybrid_search.return_value = []
     app_client.app.dependency_overrides[get_news_service] = lambda: mock_service
     app_client.app.dependency_overrides[check_tier_limit] = lambda: None
-    try:
-        app_client.post("/api/v1/news/search", json={"query": "test", "n_results": 200})
-    finally:
-        app_client.app.dependency_overrides.pop(get_news_service, None)
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    app_client.post("/api/v1/news/search", json={"query": "test", "n_results": 200})
     assert mock_service.hybrid_search.call_args[0][1] == 10
 
 
@@ -88,11 +80,7 @@ def test_v1_search_allows_pro_up_to_50(app_client):
     mock_service.hybrid_search.return_value = []
     app_client.app.dependency_overrides[get_news_service] = lambda: mock_service
     app_client.app.dependency_overrides[check_tier_limit] = lambda: _make_user(UserTier.PRO)
-    try:
-        app_client.post("/api/v1/news/search", json={"query": "test", "n_results": 200})
-    finally:
-        app_client.app.dependency_overrides.pop(get_news_service, None)
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    app_client.post("/api/v1/news/search", json={"query": "test", "n_results": 200})
     assert mock_service.hybrid_search.call_args[0][1] == 50
 
 
@@ -101,11 +89,7 @@ def test_v1_search_allows_enterprise_up_to_200(app_client):
     mock_service.hybrid_search.return_value = []
     app_client.app.dependency_overrides[get_news_service] = lambda: mock_service
     app_client.app.dependency_overrides[check_tier_limit] = lambda: _make_user(UserTier.ENTERPRISE)
-    try:
-        app_client.post("/api/v1/news/search", json={"query": "test", "n_results": 200})
-    finally:
-        app_client.app.dependency_overrides.pop(get_news_service, None)
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    app_client.post("/api/v1/news/search", json={"query": "test", "n_results": 200})
     assert mock_service.hybrid_search.call_args[0][1] == 200
 
 
@@ -114,11 +98,7 @@ def test_v1_search_allows_owner_up_to_200_despite_free_db_tier(app_client):
     mock_service.hybrid_search.return_value = []
     app_client.app.dependency_overrides[get_news_service] = lambda: mock_service
     app_client.app.dependency_overrides[check_tier_limit] = lambda: _make_user(UserTier.FREE, role=UserRole.OWNER)
-    try:
-        app_client.post("/api/v1/news/search", json={"query": "test", "n_results": 200})
-    finally:
-        app_client.app.dependency_overrides.pop(get_news_service, None)
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    app_client.post("/api/v1/news/search", json={"query": "test", "n_results": 200})
     assert mock_service.hybrid_search.call_args[0][1] == 200
 
 
@@ -128,11 +108,7 @@ def test_v1_search_does_not_raise_requested_n_results(app_client):
     mock_service.hybrid_search.return_value = []
     app_client.app.dependency_overrides[get_news_service] = lambda: mock_service
     app_client.app.dependency_overrides[check_tier_limit] = lambda: _make_user(UserTier.FREE)
-    try:
-        app_client.post("/api/v1/news/search", json={"query": "test", "n_results": 3})
-    finally:
-        app_client.app.dependency_overrides.pop(get_news_service, None)
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    app_client.post("/api/v1/news/search", json={"query": "test", "n_results": 3})
     assert mock_service.hybrid_search.call_args[0][1] == 3
 
 
@@ -141,10 +117,7 @@ def test_public_search_always_capped_to_free_regardless_of_request(app_client):
     mock_service = MagicMock()
     mock_service.hybrid_search.return_value = []
     app_client.app.dependency_overrides[get_news_service] = lambda: mock_service
-    try:
-        app_client.post("/news/search", json={"query": "test", "n_results": 200})
-    finally:
-        app_client.app.dependency_overrides.pop(get_news_service, None)
+    app_client.post("/news/search", json={"query": "test", "n_results": 200})
     assert mock_service.hybrid_search.call_args[0][1] == 10
 
 
@@ -167,19 +140,13 @@ def test_public_search_has_daily_quota_cap_registered():
 
 def test_v1_related_blocked_for_anonymous(app_client):
     app_client.app.dependency_overrides[check_tier_limit] = lambda: None
-    try:
-        resp = app_client.get("/api/v1/news/1/related")
-    finally:
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    resp = app_client.get("/api/v1/news/1/related")
     assert resp.status_code == 403
 
 
 def test_v1_related_blocked_for_free_tier(app_client):
     app_client.app.dependency_overrides[check_tier_limit] = lambda: _make_user(UserTier.FREE)
-    try:
-        resp = app_client.get("/api/v1/news/1/related")
-    finally:
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    resp = app_client.get("/api/v1/news/1/related")
     assert resp.status_code == 403
 
 
@@ -188,11 +155,7 @@ def test_v1_related_allowed_for_pro(app_client):
     mock_service.get_related.return_value = {"article_id": 1, "related": []}
     app_client.app.dependency_overrides[get_news_service] = lambda: mock_service
     app_client.app.dependency_overrides[check_tier_limit] = lambda: _make_user(UserTier.PRO)
-    try:
-        resp = app_client.get("/api/v1/news/1/related")
-    finally:
-        app_client.app.dependency_overrides.pop(get_news_service, None)
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    resp = app_client.get("/api/v1/news/1/related")
     assert resp.status_code == 200
 
 
@@ -201,11 +164,7 @@ def test_v1_related_allowed_for_enterprise(app_client):
     mock_service.get_related.return_value = {"article_id": 1, "related": []}
     app_client.app.dependency_overrides[get_news_service] = lambda: mock_service
     app_client.app.dependency_overrides[check_tier_limit] = lambda: _make_user(UserTier.ENTERPRISE)
-    try:
-        resp = app_client.get("/api/v1/news/1/related")
-    finally:
-        app_client.app.dependency_overrides.pop(get_news_service, None)
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    resp = app_client.get("/api/v1/news/1/related")
     assert resp.status_code == 200
 
 
@@ -214,11 +173,7 @@ def test_v1_related_allowed_for_owner_despite_free_db_tier(app_client):
     mock_service.get_related.return_value = {"article_id": 1, "related": []}
     app_client.app.dependency_overrides[get_news_service] = lambda: mock_service
     app_client.app.dependency_overrides[check_tier_limit] = lambda: _make_user(UserTier.FREE, role=UserRole.OWNER)
-    try:
-        resp = app_client.get("/api/v1/news/1/related")
-    finally:
-        app_client.app.dependency_overrides.pop(get_news_service, None)
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    resp = app_client.get("/api/v1/news/1/related")
     assert resp.status_code == 200
 
 
@@ -227,11 +182,7 @@ def test_legacy_related_allowed_for_owner_despite_free_db_tier(app_client):
     mock_service.get_related.return_value = {"article_id": 1, "related": []}
     app_client.app.dependency_overrides[get_news_service] = lambda: mock_service
     app_client.app.dependency_overrides[check_tier_limit] = lambda: _make_user(UserTier.FREE, role=UserRole.OWNER)
-    try:
-        resp = app_client.get("/news/1/related")
-    finally:
-        app_client.app.dependency_overrides.pop(get_news_service, None)
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    resp = app_client.get("/news/1/related")
     assert resp.status_code == 200
 
 
@@ -250,29 +201,20 @@ def _make_export_article():
 
 def test_v1_export_blocked_for_anonymous(app_client):
     app_client.app.dependency_overrides[check_tier_limit] = lambda: None
-    try:
-        resp = app_client.get("/api/v1/news/export")
-    finally:
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    resp = app_client.get("/api/v1/news/export")
     assert resp.status_code == 403
 
 
 def test_v1_export_blocked_for_free_tier(app_client):
     app_client.app.dependency_overrides[check_tier_limit] = lambda: _make_user(UserTier.FREE)
-    try:
-        resp = app_client.get("/api/v1/news/export")
-    finally:
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    resp = app_client.get("/api/v1/news/export")
     assert resp.status_code == 403
 
 
 def test_v1_export_blocked_for_pro_tier(app_client):
     """Export sadece Enterprise'a açık — pricing sayfasında bu şekilde vaat edildi, Pro+ değil."""
     app_client.app.dependency_overrides[check_tier_limit] = lambda: _make_user(UserTier.PRO)
-    try:
-        resp = app_client.get("/api/v1/news/export")
-    finally:
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    resp = app_client.get("/api/v1/news/export")
     assert resp.status_code == 403
 
 
@@ -281,11 +223,7 @@ def test_v1_export_allowed_for_enterprise_csv(app_client):
     mock_service.export_articles.return_value = [_make_export_article()]
     app_client.app.dependency_overrides[get_news_service] = lambda: mock_service
     app_client.app.dependency_overrides[check_tier_limit] = lambda: _make_user(UserTier.ENTERPRISE)
-    try:
-        resp = app_client.get("/api/v1/news/export?format=csv")
-    finally:
-        app_client.app.dependency_overrides.pop(get_news_service, None)
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    resp = app_client.get("/api/v1/news/export?format=csv")
     assert resp.status_code == 200
     assert resp.headers["content-type"].startswith("text/csv")
     assert "attachment" in resp.headers["content-disposition"]
@@ -300,11 +238,7 @@ def test_v1_export_allowed_for_enterprise_json(app_client):
     mock_service.export_articles.return_value = [_make_export_article()]
     app_client.app.dependency_overrides[get_news_service] = lambda: mock_service
     app_client.app.dependency_overrides[check_tier_limit] = lambda: _make_user(UserTier.ENTERPRISE)
-    try:
-        resp = app_client.get("/api/v1/news/export?format=json")
-    finally:
-        app_client.app.dependency_overrides.pop(get_news_service, None)
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    resp = app_client.get("/api/v1/news/export?format=json")
     assert resp.status_code == 200
     assert resp.headers["content-type"].startswith("application/json")
     data = resp.json()
@@ -318,20 +252,13 @@ def test_v1_export_allowed_for_owner_despite_free_db_tier(app_client):
     mock_service.export_articles.return_value = []
     app_client.app.dependency_overrides[get_news_service] = lambda: mock_service
     app_client.app.dependency_overrides[check_tier_limit] = lambda: _make_user(UserTier.FREE, role=UserRole.OWNER)
-    try:
-        resp = app_client.get("/api/v1/news/export")
-    finally:
-        app_client.app.dependency_overrides.pop(get_news_service, None)
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    resp = app_client.get("/api/v1/news/export")
     assert resp.status_code == 200
 
 
 def test_v1_export_invalid_format_returns_422(app_client):
     app_client.app.dependency_overrides[check_tier_limit] = lambda: _make_user(UserTier.ENTERPRISE)
-    try:
-        resp = app_client.get("/api/v1/news/export?format=xml")
-    finally:
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    resp = app_client.get("/api/v1/news/export?format=xml")
     assert resp.status_code == 422
 
 
@@ -341,11 +268,7 @@ def test_v1_export_uses_configured_max_rows(app_client):
     mock_service.export_articles.return_value = []
     app_client.app.dependency_overrides[get_news_service] = lambda: mock_service
     app_client.app.dependency_overrides[check_tier_limit] = lambda: _make_user(UserTier.ENTERPRISE)
-    try:
-        app_client.get("/api/v1/news/export")
-    finally:
-        app_client.app.dependency_overrides.pop(get_news_service, None)
-        app_client.app.dependency_overrides.pop(check_tier_limit, None)
+    app_client.get("/api/v1/news/export")
     assert mock_service.export_articles.call_args[0][0] == settings.export_max_rows
 
 
@@ -357,27 +280,19 @@ def test_ws_feed_rejects_anonymous(app_client):
     # yani `with websocket_connect(...)` bağlanır; ret ilk receive'de gelir.
     app_client.app.dependency_overrides[get_optional_user] = lambda: None
     app_client.app.dependency_overrides[get_notifier] = lambda: MagicMock()
-    try:
-        with app_client.websocket_connect("/ws/feed") as ws:
-            with pytest.raises(WebSocketDisconnect) as exc_info:
-                ws.receive_text()
-        assert exc_info.value.code == 1008
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_notifier, None)
+    with app_client.websocket_connect("/ws/feed") as ws:
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            ws.receive_text()
+    assert exc_info.value.code == 1008
 
 
 def test_ws_feed_rejects_free_tier(app_client):
     app_client.app.dependency_overrides[get_optional_user] = lambda: _make_user(UserTier.FREE)
     app_client.app.dependency_overrides[get_notifier] = lambda: MagicMock()
-    try:
-        with app_client.websocket_connect("/ws/feed") as ws:
-            with pytest.raises(WebSocketDisconnect) as exc_info:
-                ws.receive_text()
-        assert exc_info.value.code == 1008
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_notifier, None)
+    with app_client.websocket_connect("/ws/feed") as ws:
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            ws.receive_text()
+    assert exc_info.value.code == 1008
 
 
 def test_ws_feed_accepts_pro_tier(app_client):
@@ -385,12 +300,8 @@ def test_ws_feed_accepts_pro_tier(app_client):
     notifier = WebSocketNotifier()
     app_client.app.dependency_overrides[get_optional_user] = lambda: _make_user(UserTier.PRO)
     app_client.app.dependency_overrides[get_notifier] = lambda: notifier
-    try:
-        with app_client.websocket_connect("/ws/feed") as ws:
-            assert notifier.connection_count == 1
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_notifier, None)
+    with app_client.websocket_connect("/ws/feed") as ws:
+        assert notifier.connection_count == 1
 
 
 def test_ws_feed_rejects_when_per_user_limit_reached(app_client):
@@ -398,16 +309,12 @@ def test_ws_feed_rejects_when_per_user_limit_reached(app_client):
     notifier = WebSocketNotifier(max_per_user=1, max_total=500)
     app_client.app.dependency_overrides[get_optional_user] = lambda: _make_user(UserTier.PRO, uid=7)
     app_client.app.dependency_overrides[get_notifier] = lambda: notifier
-    try:
-        with app_client.websocket_connect("/ws/feed"):
-            assert notifier.connection_count == 1
-            with app_client.websocket_connect("/ws/feed") as ws2:
-                with pytest.raises(WebSocketDisconnect) as exc_info:
-                    ws2.receive_text()
-            assert exc_info.value.code == 1013
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_notifier, None)
+    with app_client.websocket_connect("/ws/feed"):
+        assert notifier.connection_count == 1
+        with app_client.websocket_connect("/ws/feed") as ws2:
+            with pytest.raises(WebSocketDisconnect) as exc_info:
+                ws2.receive_text()
+        assert exc_info.value.code == 1013
 
 
 def test_ws_feed_accepts_owner_despite_free_db_tier(app_client):
@@ -415,20 +322,13 @@ def test_ws_feed_accepts_owner_despite_free_db_tier(app_client):
     notifier = WebSocketNotifier()
     app_client.app.dependency_overrides[get_optional_user] = lambda: _make_user(UserTier.FREE, role=UserRole.OWNER)
     app_client.app.dependency_overrides[get_notifier] = lambda: notifier
-    try:
-        with app_client.websocket_connect("/ws/feed") as ws:
-            assert notifier.connection_count == 1
-    finally:
-        app_client.app.dependency_overrides.pop(get_optional_user, None)
-        app_client.app.dependency_overrides.pop(get_notifier, None)
+    with app_client.websocket_connect("/ws/feed") as ws:
+        assert notifier.connection_count == 1
 
 
 # ── /subscriptions — anlık (instant) uyarı Pro+ özelliği ────────────────────
-# 12 Eyl 2026 güvenlik turu: POST /subscriptions/ artık kimliksiz değil — ya
-# X-API-Key ya da e-postası body'dekiyle eşleşen DOĞRULANMIŞ oturum gerekir
-# (bkz. test_subscription_router.py). Buradaki tier senaryoları bu yüzden
-# "kendi e-postasıyla giriş yapmış kullanıcı" olarak kuruluyor; "hesapsız"
-# senaryolar sadece X-API-Key yoluyla mümkün.
+# Senaryolar kendi e-postasıyla giriş yapmış kullanıcıyla kurulur; hesapsız abonelik
+# yalnız X-API-Key ile mümkün.
 
 from src.infrastructure.config.settings import settings as _settings
 _API_KEY = {"X-API-Key": _settings.api_key}
@@ -454,11 +354,6 @@ def _sub_override(app_client, mock_repo, mock_users, user=None):
     app_client.app.dependency_overrides[get_optional_user] = lambda: user
 
 
-def _sub_clear(app_client):
-    for dep in (_get_repo, _get_user_repo, get_optional_user):
-        app_client.app.dependency_overrides.pop(dep, None)
-
-
 def _post_sub(app_client, email, frequency, headers=None):
     from unittest.mock import patch
     with patch("src.adapters.api.routers.subscription_router.get_email_adapter") as mock_email:
@@ -472,10 +367,7 @@ def test_subscribe_instant_rejected_for_unregistered_email(app_client):
     mock_users = MagicMock()
     mock_users.get_by_email.return_value = None
     _sub_override(app_client, mock_repo, mock_users, user=None)
-    try:
-        r = _post_sub(app_client, "anon@example.com", "instant", headers=_API_KEY)
-    finally:
-        _sub_clear(app_client)
+    r = _post_sub(app_client, "anon@example.com", "instant", headers=_API_KEY)
     assert r.status_code == 403
 
 
@@ -485,10 +377,7 @@ def test_subscribe_instant_rejected_for_free_tier_email(app_client):
     mock_users = MagicMock()
     mock_users.get_by_email.return_value = free_user
     _sub_override(app_client, mock_repo, mock_users, user=free_user)
-    try:
-        r = _post_sub(app_client, "free@example.com", "instant")
-    finally:
-        _sub_clear(app_client)
+    r = _post_sub(app_client, "free@example.com", "instant")
     assert r.status_code == 403
 
 
@@ -498,10 +387,7 @@ def test_subscribe_instant_allowed_for_pro_tier_email(app_client):
     mock_users = MagicMock()
     mock_users.get_by_email.return_value = pro_user
     _sub_override(app_client, mock_repo, mock_users, user=pro_user)
-    try:
-        r = _post_sub(app_client, "pro@example.com", "instant")
-    finally:
-        _sub_clear(app_client)
+    r = _post_sub(app_client, "pro@example.com", "instant")
     assert r.status_code == 201
 
 
@@ -511,10 +397,7 @@ def test_subscribe_instant_allowed_for_owner_email(app_client):
     mock_users = MagicMock()
     mock_users.get_by_email.return_value = owner
     _sub_override(app_client, mock_repo, mock_users, user=owner)
-    try:
-        r = _post_sub(app_client, "owner@example.com", "instant")
-    finally:
-        _sub_clear(app_client)
+    r = _post_sub(app_client, "owner@example.com", "instant")
     assert r.status_code == 201
 
 
@@ -525,10 +408,7 @@ def test_subscribe_daily_allowed_without_any_user_account(app_client):
     mock_users = MagicMock()
     mock_users.get_by_email.return_value = None
     _sub_override(app_client, mock_repo, mock_users, user=None)
-    try:
-        r = _post_sub(app_client, "anyone@example.com", "daily", headers=_API_KEY)
-    finally:
-        _sub_clear(app_client)
+    r = _post_sub(app_client, "anyone@example.com", "daily", headers=_API_KEY)
     assert r.status_code == 201
     mock_users.get_by_email.assert_not_called()
 
@@ -545,10 +425,5 @@ def test_update_preferences_instant_rejected_for_free_tier(app_client):
     app_client.app.dependency_overrides[_get_user_repo] = lambda: mock_users
     from src.adapters.api.auth import verify_api_key
     app_client.app.dependency_overrides[verify_api_key] = lambda: None
-    try:
-        r = app_client.patch("/subscriptions/free@example.com", json={"frequency": "instant"})
-    finally:
-        app_client.app.dependency_overrides.pop(_get_repo, None)
-        app_client.app.dependency_overrides.pop(_get_user_repo, None)
-        app_client.app.dependency_overrides.pop(verify_api_key, None)
+    r = app_client.patch("/subscriptions/free@example.com", json={"frequency": "instant"})
     assert r.status_code == 403

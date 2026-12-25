@@ -37,13 +37,8 @@ from src.domain.models.user import User, UserRole, UserTier, role_at_least
 from src.infrastructure.config.database import get_db
 
 logger = logging.getLogger(__name__)
-# include_in_schema=False: /docs kimlik doğrulaması gerektirmeden herkese açık
-# (bkz. main.py — self-serve /api/v1 geliştirici portalı için bilinçli).
-# Admin uçları çağrı anında require_moderator/require_admin/require_owner ile
-# zaten korunuyor (bu satırdaki dependency DEĞİŞMEDİ) — bu sadece anonim bir
-# ziyaretçinin Swagger UI'da tüm admin path+schema yüzeyini (rol/tier
-# değiştirme, sponsor CRUD) görüp "Try it out" ile keşfetmesini engelliyor
-# (1 Eyl 2026, kullanıcı bulgusu).
+# include_in_schema=False: /docs herkese açık, admin yüzeyi orada listelenmesin.
+# Asıl koruma router dependency'si ve handler'lardaki rol kontrolleridir.
 router = APIRouter(prefix="/admin", tags=["Admin"], dependencies=[Depends(require_moderator)], include_in_schema=False)
 
 
@@ -71,14 +66,9 @@ def list_users(
 ):
     """Kayıtlı tüm kullanıcılar — tier, aktiflik ve gerçek ödeme durumu.
 
-    `is_paying`, `stripe_customer_id`'nin dolu olup olmadığından türetilir:
-    BILLING_DEV_MODE'daki tek-tık tier yükseltmeleri bu alanı hiç YAZMAZ
-    (bkz. billing_router.py), sadece gerçek Stripe checkout/webhook yazar —
-    yani bu alan "dev-mode'da yükseltilmiş" ile "gerçekten ödeyen" ayrımını verir.
-
-    `email_verified` bilinçli olarak `is_active`'ten AYRI alan (18 Ağu 2026) —
-    hesabın devre dışı bırakılmış olması ile e-posta doğrulanmamış olması
-    bağımsız eksenler, admin tablosunda tek bir "durum" rozetine sıkıştırılmaz.
+    `is_paying`, `stripe_customer_id`'nin dolu olup olmadığından türetilir: onu yalnız
+    gerçek Stripe checkout/webhook yazar, BILLING_DEV_MODE yükseltmeleri YAZMAZ.
+    `email_verified` bilinçli olarak `is_active`'ten ayrı alandır.
     """
     repo = UserRepository(db)
     users = repo.list_users(limit=limit, offset=offset, tier=tier)
@@ -154,17 +144,10 @@ def update_user_role(
     return {"id": user_id, "role": req.role}
 
 
-# ── Kullanıcı banlama / aktifleştirme (v2.2) ────────────────────────────────
-# Kullanıcı 19 Ağu 2026'da sordu: admin panelinde "Aktif/Pasif" rozeti vardı
-# ama hiçbir endpoint bunu False yapamıyordu — `is_active` + login guard'ı
-# hazırdı, sadece tetikleyici eksikti (bkz. CLAUDE.md YOL HARİTASI madde 14).
-# Yetki deseni `update_user_role` ile birebir aynı (kademeli: hedefin rolü
-# actor'dan KESİNLİKLE düşük olmalı); owner hiçbir şekilde hedef olamaz.
-# `actor` Optional (get_optional_user) — `update_user_tier` ile aynı gerekçe:
-# X-API-Key `get_current_user`'a hiç çözülmez (sadece session/X-User-Key
-# tanır), zorunlu tutulursa makine-makine erişimi 401 alır (19 Ağu 2026'da
-# canlı testte yakalandı — router-level require_moderator X-API-Key'i kabul
-# ediyordu ama handler içindeki get_current_user reddediyordu).
+# ── Kullanıcı banlama / aktifleştirme ───────────────────────────────────────
+# Yetki deseni `update_user_role` ile aynı: hedefin rolü actor'dan KESİNLİKLE düşük
+# olmalı, owner hedef olamaz. `actor` Optional (get_optional_user): X-API-Key
+# `get_current_user`'da çözülmez, zorunlu tutulursa makine-makine erişimi 401 alır.
 
 class ActiveUpdateRequest(BaseModel):
     is_active: bool
@@ -425,12 +408,9 @@ def get_active_sponsor(db: Session) -> Optional[Sponsor]:
     )
 
 
-# ── Contact mesajları (roadmap madde 26, 11 Eylül 2026) ─────────────────────────
-# /contact formundan gelenler artık DB'ye de yazılıyor (bkz. contact_router) —
-# e-posta spam'e düşse/gecikse/başarısız olsa bile mesaj burada görülebilir
-# kalıyor. Sponsor listesiyle aynı seviyede: görüntüleme require_moderator
-# (router geneli) yeterli, yazma (okundu işaretleme) için ekstra require_admin
-# istenmiyor — hassas bir mutasyon değil, moderatör de işaretleyebilir.
+# ── Contact mesajları ───────────────────────────────────────────────────────────
+# Görüntüleme ve okundu işaretleme require_moderator (router geneli) ile yeterli;
+# hassas bir mutasyon değil.
 
 def _contact_message_to_dict(orm: ContactMessageORM) -> dict:
     return {
@@ -461,11 +441,8 @@ def mark_contact_message_read(message_id: int, db: Session = Depends(get_db)):
     return _contact_message_to_dict(orm)
 
 
-# ── Güvenlik günlüğü (13 Eylül 2026) ─────────────────────────────────────────
-# "Bu IP hangi hesapları açtı? Bu hesap hangi IP'lerden girdi? Kim brute force
-# yedi?" — 12 Eylül olayında nginx logu + DB zaman damgası eşleştirerek
-# cevaplanan sorular artık tek sorgu. Görüntüleme require_moderator (router
-# geneli) yeterli; yazma ucu YOK (olaylar sadece uygulama tarafından üretilir).
+# ── Güvenlik günlüğü ─────────────────────────────────────────────────────────
+# Yazma ucu YOK: olayları sadece uygulama üretir.
 
 def _security_event_to_dict(e) -> dict:
     return {

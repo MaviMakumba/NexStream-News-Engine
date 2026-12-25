@@ -20,14 +20,9 @@ function corroborationText(count: number, lang: "TR" | "EN"): string {
   return `${count} source${count === 1 ? "" : "s"} confirm`;
 }
 
-// Güven rozeti hover metni — 31 Ağu 2026'da kullanıcı fark etti: eskiden HER
-// haberde AYNI statik yüzdeleri yazıyordu ("%45 kaynak güvenilirliği" gibi),
-// o haberin GERÇEKTEN kaç puan aldığını göstermiyordu. Artık backend'in
-// gönderdiği gerçek dökümü (`trust_breakdown`) kullanıyor — hesabın kendisi
-// tek doğruluk kaynağı olan `domain/scoring/trust.py::trust_score_breakdown`'da,
-// burada sadece MAX puanlar (35/45/20, ağırlıkların kendisi) elle senkronize.
-// `trust_breakdown` eksikse (ör. deploy öncesi cache'lenmiş eski bir yanıt)
-// eski statik metne düşülür — kart hiç kırılmasın diye.
+// Güven rozeti hover metni: puan dökümü backend'den (`trust_breakdown`) gelir,
+// hesap `domain/scoring/trust.py`'de. Burada yalnız azami puanlar (35/45/20)
+// elle senkron. Döküm yoksa (eski önbellek) statik metne düşülür.
 const _TRUST_MAX = { quality: 35, credibility: 45, corroboration: 20 };
 
 function trustScoreText(score: number, lang: "TR" | "EN", breakdown?: TrustBreakdown): string {
@@ -47,11 +42,8 @@ function trustScoreText(score: number, lang: "TR" | "EN", breakdown?: TrustBreak
     + `Multi-source corroboration: ${breakdown.corroboration}/${_TRUST_MAX.corroboration}`;
 }
 
-// "Kaynaklar" panelini kaynak ADINA göre tekilleştirir (24 Ağu 2026, kullanıcı
-// geri bildirimi: panel İlgili Haberler'in bir kopyası gibi duruyordu). Aynı
-// kaynaktan birden fazla makale eşleşirse (semantik + entity-overlap birleşimi)
-// sadece EN YÜKSEK skorlu olan gösterilir — backend zaten skora göre azalan
-// sıralı döndürüyor, o yüzden ilk görülen kazanır.
+// Kaynaklar panelini kaynak adına göre tekilleştirir. Backend skora göre azalan
+// döndürür, o yüzden ilk görülen en yüksek skorludur.
 function dedupeBySource(sources: StorySource[]): StorySource[] {
   const seen = new Set<string>();
   const result: StorySource[] = [];
@@ -228,18 +220,8 @@ export function NewsCard({ article }: { article: Article }) {
         </p>
       )}
 
-      {/* Entity chips — tıklayınca arama sayfasına gider (TrendingPills'in
-          kullandığı aynı router.push deseni, 25 Ağu 2026).
-
-          maxWidth+ellipsis (1 Eyl 2026, kullanıcı bulgusu — iPhone 12, dikey
-          mod): .badge class'ı white-space:nowrap + flex-shrink:0 kullanıyor
-          (kısa sabit metinli rozetler — "71/100" gibi — için doğru davranış).
-          Ama entity isimleri KEYFİ uzunlukta olabiliyor (uzun kişi/kurum/yer
-          adı) — chip hiç kırılmadığı/küçülmediği için doğal genişliğinde
-          kalıp kartın dışına taşıyordu, bu da SAYFAYI viewport'tan geniş
-          yapıp yatay kaydırmaya yol açıyordu. Global .badge class'ı yerine
-          (diğer kısa-metinli rozetleri bozmamak için) SADECE burada bir üst
-          sınır + kısaltma ekleniyor. */}
+      {/* Entity chips — tıklayınca aramaya gider. maxWidth+ellipsis: isimler keyfi
+          uzunlukta, .badge ise kırılmaz; sınır olmadan chip kartın dışına taşar. */}
       {entities.length > 0 && (
         <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 5 }}>
           {entities.map((e) => (
@@ -262,12 +244,8 @@ export function NewsCard({ article }: { article: Article }) {
         </div>
       )}
 
-      {/* Footer — flexWrap (1 Eyl 2026, kullanıcı bulgusu): dar ekranda
-          İlgili+Kaynaklar+Sor+Dinle+Kaydet+Habere git tek satıra sığmıyor,
-          taşıyordu (entity chip taşmasıyla AYNI sınıf bug — bkz. yukarıdaki
-          not — ama bu sefer .icon-chip'in kendisi değil, kapsayan satırın
-          hiç flexWrap'ı yoktu). Habere git linki marginLeft:auto ile hangi
-          satıra düşerse o satırın sonuna yaslanmaya devam ediyor. */}
+      {/* Footer — flexWrap: aksiyonlar dar ekranda tek satıra sığmaz. "Habere git"
+          marginLeft:auto ile düştüğü satırın sonuna yaslanır. */}
       <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--border)",
                     display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <button onClick={toggleRelated} disabled={loadingRelated}
@@ -392,11 +370,7 @@ export function NewsCard({ article }: { article: Article }) {
         </div>
       )}
 
-      {/* Story cluster — "bu haberi kim nasıl anlatıyor" (v2.2). 24 Ağu 2026'da
-          tam makale kartı listesinden kaynak-adı rozetlerine (pill) çevrildi —
-          eski hali İlgili Haberler panelinin görsel bir kopyası gibi duruyordu.
-          Her pill hâlâ o kaynaktaki spesifik makaleye link veriyor, sadece
-          görünüm karttan pill'e indi. */}
+      {/* Story cluster — aynı olayı veren kaynaklar; her pill o kaynağın haberine gider. */}
       {sourcesOpen && (
         <div style={{ marginTop: 12, paddingTop: 4 }}>
           {sourcesError && (

@@ -12,9 +12,9 @@ Prod: Google Cloud VM, `europe-west3-a`, Ubuntu 24.04, 8 GB RAM. Site Cloudflare
 
    | Yer | Ad |
    |---|---|
-   | Repo değişkeni | `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` |
-   | `production` ortam secret'ı | `DEPLOY_SSH_KEY` |
-   | `monitoring` ortam secret'ı | `MONITOR_SSH_KEY` (sunucuda `restrict,command="…check_server.sh"` ile sınırlı ayrı anahtar) |
+   | Repo değişkeni | `DEPLOY_ENABLED` = `true`, `DEPLOY_HOST` (yalnız elle bağlanırken okunur) |
+   | `production` ortam secret'ı | `DEPLOY_SSH_KEY`, `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` |
+   | `monitoring` ortam secret'ı | `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS`, `MONITOR_SSH_KEY` (sunucuda `restrict,command="…check_server.sh"` ile sınırlı ayrı anahtar) |
 
 6. **Owner:** `ADMIN_EMAILS` ve `OWNER_EMAILS` boş kalsın. Siteden kaydol, maili doğrula, sonra DB'de:
    `update users set role='owner' where email='…' and email_verified;`

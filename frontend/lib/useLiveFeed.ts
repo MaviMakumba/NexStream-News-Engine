@@ -52,13 +52,9 @@ export function useLiveFeed(enabled: boolean = true) {
     function connect() {
       if (unmountedRef.current) return;
       setStatus("connecting");
-      // BASE prod'da göreli bir yol olabilir (`/api`, bkz. NEXT_PUBLIC_API_URL —
-      // nginx aynı origin üzerinden proxy'liyor). Göreli bir string doğrudan
-      // `new WebSocket()`'e verilirse tarayıcı sayfanın şemasını (https) miras
-      // alır ve "scheme ws/wss olmalı" SyntaxError'ı ATAR (senkron, try/catch'siz
-      // yakalanmazsa efekt sessizce çöker) — 18 Ağu 2026'da canlıda böyle bulundu,
-      // /ws/feed hiç bağlanamıyordu. BASE mutlak (http/https) değilse
-      // window.location'dan ws(s):// açıkça inşa ediyoruz.
+      // BASE prod'da göreli (`/api`): doğrudan `new WebSocket()`'e verilirse şema
+      // https olur ve SyntaxError atar. Mutlak değilse ws(s):// adresini
+      // window.location'dan kuruyoruz.
       const wsUrl = /^https?:\/\//.test(BASE)
         ? BASE.replace(/^http/, "ws") + "/ws/feed"
         : `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}${BASE}/ws/feed`;

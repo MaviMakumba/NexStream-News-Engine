@@ -1,11 +1,9 @@
-"""İstek kimliği (request_id) ContextVar'ı — framework bağımsız (13 Eylül 2026).
+"""İstek kimliği (request_id) ContextVar'ı — framework bağımsız.
 
-`logger.py` her JSON satırına request_id ekler; bu değeri HTTP katmanı
-(`adapters/api/request_context.py`) set eder. ContextVar'ın burada, altyapı
-katmanında yaşamasının sebebi bağımlılık yönü: infrastructure hiçbir adapter'ı
-import edemez. Aksi (logger → adapters/api → fastapi) 13 Eyl 2026'da scheduler'ı
-(fastapi'siz light image) crash-loop'a soktu. Worker/scheduler gibi HTTP'siz
-süreçlerde değer hep None kalır, log satırında alan hiç yazılmaz.
+`logger.py` her JSON satırına request_id ekler; değeri HTTP katmanı
+(`adapters/api/request_context.py`) set eder. Burada yaşar çünkü infrastructure hiçbir
+adapter'ı import edemez: scheduler fastapi'siz imajla koşar, aksi onu açılışta çökertir.
+Worker/scheduler'da değer hep None kalır, log satırında alan hiç yazılmaz.
 """
 
 import contextvars

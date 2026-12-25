@@ -1,8 +1,6 @@
-"""Haber konuları için TEK doğruluk kaynağı (29 Eylül 2026, S1).
+"""Haber konuları için TEK doğruluk kaynağı (prompt, e-posta etiketleri, frontend).
 
-Eskiden aynı liste 5+ yerde elle kopyalanıyordu (analiz prompt'u, e-posta
-etiketleri, frontend filtre/bülten/etiket sözlükleri). Buraya yeni bir konu
-eklemek = `TOPICS`'a bir `Topic` satırı + `python scripts/gen_frontend_topics.py`.
+Yeni konu = `TOPICS`'a bir `Topic` satırı + `python scripts/gen_frontend_topics.py`.
 
 Kimlikler (`Topic.id`) İngilizce sabit değerlerdir ve DB'de bu haliyle saklanır —
 ASLA yeniden adlandırma. Etiketler dil sözlüğüdür (yeni dil = anahtar eklemek).

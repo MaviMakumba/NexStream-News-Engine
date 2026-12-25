@@ -1031,13 +1031,8 @@ def test_keyword_relevance_score_never_exceeds_one():
 
 
 def test_keyword_relevance_no_mid_word_false_positive():
-    """"adana" araması, kökü "ada" olduğu için "havadan" gibi alakasız bir
-    kelimenin İÇİNDE geçen "ada" alt dizisini eşleştirmemeli (20 Ağu 2026'da
-    canlıda bulundu: "Adana" araması en yüksek skorla "havadan" geçen alakasız
-    bir habere gidiyordu). Kök yalnızca bir kelimenin BAŞINDA eşleşmeli
-    (çekim eki bulma niyeti budur — bkz. `_canonical_terms` docstring),
-    kelimenin ortasında rastgele bir alt dizi olarak değil.
-    """
+    """Kök yalnız kelimenin BAŞINDA eşleşir: "adana" (kök "ada") araması "havadan"
+    geçen haberi getirmemeli."""
     article = make_article()
     article.title = "Bakanlıktan havadan görüntüler paylaşıldı"
     article.summary = None
@@ -1058,13 +1053,8 @@ def test_keyword_relevance_still_matches_inflected_word_start():
 
 
 def test_keyword_relevance_dotted_capital_i_title_still_matches():
-    """27 Ağu 2026'da RAG canlı QA'sında bulundu: Python'un varsayılan
-    `.lower()`'ı Türkçe büyük "İ"yi (U+0130) tek bir "i" değil "i" + birleşen
-    nokta işaretine çeviriyor ("İsrailli".lower() -> "i̇srailli") — bu da
-    "\\bisrail" gibi bir eşleşmenin başlangıç noktasını bozup KAÇMASINA yol
-    açıyordu. "İsrailli bakandan Türkiye açıklaması!" başlıklı gerçek bir
-    haber "israil" sorgusuyla hiç eşleşmiyordu (RAG kanıt kapısı yanlışlıkla
-    "kanıt yok" diyordu)."""
+    """Python "İsrailli".lower() → "i̇srailli" (i + birleşen nokta) yapar; "israil" sorgusu
+    yine de eşleşmeli."""
     article = make_article()
     article.title = "İsrailli bakandan Türkiye açıklaması!"
     article.summary = None
@@ -1102,12 +1092,8 @@ def test_canonical_terms_no_suffix_unchanged():
 
 
 def test_canonical_terms_drops_turkish_question_particles():
-    """27 Ağu 2026'da RAG canlı QA'sında bulundu: doğal dilli sorularda
-    ("israil türkiye savaşı çıkar mı", "alparslan kuytul kim") soru
-    parçacıkları ("mı", "kim") hiçbir konu bilgisi taşımadığı halde coverage
-    bölenini şişiriyor, gerçekten ilgili haberlerin skorunu yapay olarak
-    düşürüyordu. Bunlar SADECE _canonical_terms'ten (relevans skoru) elenir
-    — _tokenize (SQL aday havuzu) etkilenmez, zararsız."""
+    """Soru parçacıkları ("mı", "kim") konu bilgisi taşımaz, relevans skorundan elenir;
+    _tokenize (aday havuzu) etkilenmez."""
     assert NewsService._canonical_terms("israil türkiye savaşı çıkar mı") == \
         ["israil", "türki", "savaş", "çıkar"]
     assert NewsService._canonical_terms("alparslan kuytul kim") == ["alparslan", "kuytul"]

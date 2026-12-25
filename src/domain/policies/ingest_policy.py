@@ -1,9 +1,7 @@
-"""Alım (ingest) politikası — analiz bütçesi kime harcanır (29 Eylül 2026, S2).
+"""Alım (ingest) politikası — analiz bütçesi kime harcanır.
 
-Groq günlük token kotası doyduğunda (prod'da akşamları iki model de tükeniyor)
-bütçenin ESKİ habere gitmesi kullanıcı için değersiz: dünkü maçın yayın saati
-haberi analiz edilirken bugünün haberi sırada bekliyor. Bu politika saf bir
-fonksiyondur: yaş süzgeci, tazelik sıralaması ve bütçe sınırı tek yerde.
+Groq kotası sınırlı; bütçenin eski habere gitmesi kullanıcı için değersiz. Saf bir
+fonksiyon: yaş süzgeci, tazelik sıralaması ve bütçe sınırı tek yerde.
 """
 
 from datetime import datetime, timedelta, timezone

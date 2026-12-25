@@ -1,19 +1,9 @@
 """PushSubscriptionRepository testleri — gerçek in-memory SQLite (bkz. test_saved_article_repository.py deseni)."""
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from src.infrastructure.config.database import Base
 from src.domain.models.push_subscription import PushSubscription
 from src.adapters.repositories.push_subscription_repository import PushSubscriptionRepository
 from src.adapters.repositories.orm_models import PushSubscriptionORM
-
-
-def make_session():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
-    Session = sessionmaker(bind=engine)
-    return Session()
+from tests.support import make_session
 
 
 def _sub(email="me@test.com", endpoint="https://push.example.com/abc"):

@@ -104,10 +104,3 @@ export function useCanvasScene<S>({ setup, draw, resetOnResize = true }: SceneHo
 
   return canvasRef;
 }
-
-/** Reads a CSS custom property off :root-scoped theme element. */
-export function cssVar(name: string, fallback = ""): string {
-  if (typeof window === "undefined") return fallback;
-  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return v || fallback;
-}

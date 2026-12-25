@@ -90,12 +90,8 @@ export function Navbar() {
     ...(user?.is_moderator ? [{ href: "/admin/users", label: t.admin }] : []),
   ];
 
-  // Basit prefix-match ("/dashboard/search" de "/dashboard"ı prefix olarak
-  // içerir) "Haberler" ile "Arama"/"Soru Sor"un AYNI ANDA aktif görünmesine
-  // yol açıyordu — bu üç link kardeş sayfalar, hiyerarşi değil (18 Eylül
-  // 2026, kullanıcı bulgusu). En UZUN (en spesifik) eşleşen href kazanır;
-  // "/admin/users" gibi tek link altında gerçekten alt sayfaları olan
-  // (ileride eklenebilecek) durumlar için davranış aynı kalır.
+  // En UZUN eşleşen href kazanır: düz prefix eşleşmesinde "/dashboard/search"
+  // açıkken "/dashboard" da aktif görünüyordu.
   const bestMatch = navLinks
     .map((l) => l.href)
     .filter((href) => pathname === href || pathname.startsWith(href + "/"))
@@ -337,9 +333,8 @@ export function Navbar() {
 
       {/* Mobil menü paneli — hamburger'a basınca nav linkleri + hesap/giriş işlemleri */}
       {mobileMenu && (
-        // OPAK arka plan (glass DEĞİL): yarı saydam panelde arkadaki sayfa içeriği
-        // yazıların üstüne biniyordu (29 Eyl 2026 mobil tur). Yükseklik/scroll
-        // kuralları .mobile-menu-panel'de (100dvh — iOS adres çubuğu payı).
+        // OPAK arka plan (glass değil): yarı saydam panelde arkadaki içerik yazıların
+        // üstüne biniyordu. Yükseklik/scroll kuralları .mobile-menu-panel'de.
         <div className="flex md:hidden mobile-menu-panel" style={{
           position: "fixed", top: 56, left: 0, right: 0, zIndex: 45,
           padding: 12, flexDirection: "column", gap: 4,

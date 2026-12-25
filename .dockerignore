@@ -36,7 +36,6 @@ frontend/
 # Backend image'ında işi olmayanlar
 tests/
 docs/
-_archive/
 infra/
 .github/
 *.md

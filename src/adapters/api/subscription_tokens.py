@@ -1,18 +1,9 @@
-"""Bülten iptal linki imzası (12 Eylül 2026 güvenlik turu).
+"""Bülten iptal linki imzası — adresi bilen herkes başkasını çıkaramasın diye.
 
-`GET /subscriptions/unsubscribe?email=...` eskiden sadece adresi alıyordu —
-adresi bilen herkes başkasını abonelikten çıkarabiliyordu (canlıda denendi ve
-mail ile "zafiyet raporu" olarak ihbar edildi). Link artık adrese bağlı bir
-HMAC-SHA256 imzası (`token`) taşır:
+Link adrese bağlı bir HMAC-SHA256 `token` taşır. KASITLI olarak süresiz ve stateless:
+aylar önceki bir digest'teki link de çalışmalı (RFC 2369).
 
-    * sunucu secret'ı olmadan üretilemez,
-    * adres değişince geçersizleşir,
-    * KASITLI olarak süresiz — aylar önceki bir digest'teki link de çalışmalı
-      (RFC 2369 List-Unsubscribe deneyimi), bu yüzden DB'de token tablosu YOK,
-      tamamen stateless.
-
-Secret: `settings.unsubscribe_token_secret`, boşsa `settings.api_key` (prod
-guard'ı zaten varsayılan/boş API_KEY ile açılmayı reddediyor). E-posta imza
+Secret: `settings.unsubscribe_token_secret`, boşsa `settings.api_key`. E-posta imza
 öncesi lowercase normalize edilir — eski abone kayıtları karışık harfli olabilir.
 """
 

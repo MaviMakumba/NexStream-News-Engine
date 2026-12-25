@@ -19,7 +19,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    if: vars.DEPLOY_HOST != '' && github.ref == 'refs/heads/main'
+    if: vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
     # Yalnız main'in okuyabildiği ayrı anahtar: sunucuda authorized_keys'teki
     # `restrict,command=` yüzünden check_server.sh dışında HİÇBİR ŞEY çalıştıramaz.
     environment: monitoring
@@ -42,8 +42,8 @@ jobs:
         if: always()
         env:
           SSH_KEY: ${{ secrets.MONITOR_SSH_KEY }}
-          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
-          TARGET: ${{ vars.DEPLOY_USER || 'ubuntu' }}@${{ vars.DEPLOY_HOST }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          TARGET: ${{ vars.DEPLOY_USER || 'ubuntu' }}@${{ secrets.DEPLOY_HOST }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts

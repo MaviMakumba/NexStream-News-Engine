@@ -56,12 +56,10 @@ def search_news(
     body: SearchRequest,
     service: NewsService = Depends(get_news_service),
 ):
-    """Kimliksiz herkese açık arama (landing sayfası demosu) — her zaman
-    Free tavanına (bkz. TIER_SEARCH_RESULT_CAP) sabitlenir; kayıtlı/kotalı
-    erişim için /api/v1/news/search kullanılmalı. Günlük tavan (v1.19,
-    IP-bazlı) 30/dk'nın izin verdiği ~43k/gün'lük script kaçağını kapatır;
-    200 gerçek bir demo ziyaretçisinin asla ulaşamayacağı ama otomasyonu
-    engelleyen bir eşik — bkz. CLAUDE.md v1.17 "kota atlatma" notu."""
+    """Kimliksiz herkese açık arama (landing sayfası demosu) — her zaman Free
+    tavanına (TIER_SEARCH_RESULT_CAP) sabitlenir; kotalı erişim /api/v1/news/search'te.
+    IP başına günlük tavan, dakikalık limitin izin verdiği sürekli script kullanımını
+    kapatır."""
     n_results = min(body.n_results, TIER_SEARCH_RESULT_CAP[UserTier.FREE])
     start = time.time()
     results = service.hybrid_search(body.query, n_results, body.source, body.sentiment)

@@ -57,9 +57,7 @@ export default function AccountPage() {
   const [delBusy, setDelBusy] = useState(false);
   const [delError, setDelError] = useState("");
 
-  // Bülten tercihleri (v2.1.1) — backend zaten hazırdı, hesap sayfasında hiç
-  // UI'ı yoktu (kullanıcı gerçek hesabında abone kaydı olmadığını fark edince
-  // ortaya çıktı — bkz. CLAUDE.md/CHANGELOG).
+  // Bülten tercihleri
   const [sources, setSources] = useState<string[]>([]);
   const [nlFrequency, setNlFrequency] = useState<"daily" | "instant" | "never">("never");
   const [nlTopics, setNlTopics] = useState<string[]>([]);
@@ -99,9 +97,8 @@ export default function AccountPage() {
         setNlTopics(prefs.preferred_topics ?? []);
         setNlSources(prefs.preferred_sources ?? []);
       }
-      // RAG "haberdar et" akışından ön-doldurma (roadmap #13, bkz. AskPage
-      // suggest_alert) — mevcut listeye EKLENİR, üzerine yazmaz. Kullanıcı
-      // yine de kendi "Kaydet"e basmalı, otomatik kayıt YAPILMAZ.
+      // "Haberdar et"ten gelen kelime listeye EKLENİR, üzerine yazmaz; kaydetmek
+      // yine kullanıcının işi.
       const prefill = new URLSearchParams(window.location.search).get("prefillKeyword")?.trim().slice(0, MAX_KEYWORD_CHARS);
       if (prefill && !initialKeywords.some((k) => trLower(k) === trLower(prefill))) {
         initialKeywords = [...initialKeywords, prefill];
@@ -198,11 +195,8 @@ export default function AccountPage() {
     setNlSources((cur) => (cur.includes(source) ? cur.filter((x) => x !== source) : [...cur, source]));
   }
 
-  // Anahtar kelime chip'leri (26 Ağu 2026) — eskiden tek bir virgülle-ayrılmış
-  // free-text input'tu ("gram altın" yazarken yanlışlıkla araya virgül kaçması
-  // "gram" ve "altın"ı AYRI iki anahtar kelimeye bölüyordu, "altın" tek başına
-  // da alakasız haberlerle eşleşiyordu — bkz. subscriber_matching.py). Şimdi
-  // her kelime/ifade kendi atomik chip'i, birbirine karışmıyor.
+  // Her kelime/ifade ayrı bir chip: virgüllü tek kutuda "gram altın" yanlışlıkla
+  // "gram" ve "altın" diye ikiye bölünüyordu.
   function addNlKeyword() {
     const kw = nlKeywordDraft.trim();
     if (!kw) return;
@@ -484,9 +478,7 @@ export default function AccountPage() {
           )}
         </div>
 
-        {/* Bülten tercihleri (v2.1.1) — id: anasayfadaki "Bülten" özellik kartı
-            (18 Eylül 2026) buraya #newsletter ile geliyor, sayfanın en
-            üstünde bırakmak yerine doğrudan bu karta kaydırır. */}
+        {/* id: anasayfadaki "Bülten" kartı #newsletter ile doğrudan buraya kaydırır. */}
         <div id="newsletter" className="card" style={{ scrollMarginTop: 76 }}>
           <h2 style={{ fontSize: "1.05rem", fontWeight: 700, color: "var(--text)", marginBottom: 8 }}>
             ✉ {t.newsletterTitle}
@@ -588,9 +580,7 @@ export default function AccountPage() {
             </div>
           </div>
 
-          {/* 12 Eyl 2026: backend doğrulanmamış adresle aboneliği 403 ile reddediyor
-              (başkasının adresiyle hesap açıp digest spam'i başlatmak mümkün olmasın)
-              — kullanıcı "Kaydet"e basıp hata görmek yerine nedenini baştan görsün. */}
+          {/* Backend doğrulanmamış adresle aboneliği 403 ile reddeder; nedeni baştan görünsün. */}
           {!user.email_verified && !user.is_owner && (
             <p style={{ fontSize: "0.8rem", color: "var(--warning, #b8860b)", marginBottom: 10, lineHeight: 1.5 }}>
               {t.newsletterVerifyFirst}
@@ -619,11 +609,7 @@ export default function AccountPage() {
           />
         </div>
 
-        {/* Ham veri export (v1.16, Enterprise) — id: anasayfadaki "Ham Veri
-            Export" kartı #export ile buraya kaydırır (18 Eylül 2026). Sadece
-            Enterprise kullanıcıda render edilir — diğerlerinde hedef element
-            yok, tarayıcı sayfanın tepesinde kalır (mevcut davranışla aynı,
-            regresyon değil). */}
+        {/* Ham veri export (Enterprise). id: anasayfadaki kart #export ile buraya kaydırır. */}
         {(user.effective_tier ?? user.tier) === "enterprise" && (
           <div id="export" className="card" style={{ scrollMarginTop: 76 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>

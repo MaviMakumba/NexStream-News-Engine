@@ -39,9 +39,7 @@ def get_rss_feed(service: NewsService = Depends(get_news_service)):
             status_code=500,
         )
 
-    # Sabit bir domain yerine FRONTEND_URL — önceden bize ait olmayan
-    # "https://nexstream.news"e işaret ediyordu (28 Eyl 2026). Feed nginx
-    # arkasında /api/feed.xml'de yayınlanıyor.
+    # Adres FRONTEND_URL'den türer; feed nginx arkasında /api/feed.xml'de yayınlanır.
     site = settings.frontend_url.rstrip("/")
     feed_url = f"{site}/api/feed.xml"
     fg = FeedGenerator()

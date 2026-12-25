@@ -1,23 +1,12 @@
 """src/adapters/analysis/rag_common.py
 
-RAG soru-cevap adapter'larının paylaştığı prompt inşası + JSON ayrıştırma —
-common.py'nin (analiz hattı) Q&A karşılığı. Tek implementasyon (Groq) olsa
-bile prompt/parse mantığını adapter sınıfından ayrı tutmak, common.py ile
-aynı disiplini korur (test edilebilirlik, gelecekte ikinci bir LLM sağlayıcı
-eklenirse paylaşılabilirlik).
+RAG soru-cevap adapter'larının paylaştığı prompt inşası + JSON ayrıştırma.
 
-Kanıt olarak prompt'a gömülen haber başlıkları/içerikleri RSS'ten geliyor — teorik
-olarak güvenilmeyen/dış içerik (indirect prompt injection riski: kötü
-niyetli bir başlık modele "talimat" gibi görünmeye çalışabilir).
-`build_rag_prompt` kanıt bloğunu modele DATA olarak işaretleyen açık bir
-kural içeriyor; bu prompt-seviyeli bir en-iyi-çaba önlemi, küçük/açık
-kaynaklı modellere karşı KESİN bir garanti değil.
-
-7 Eki 2026: kanıt artık yalnız kendi RSS beslemelerimizden değil, o haberlerin LİNK VERDİĞİ
-sayfaların gövdesinden de geliyor (Hacker News keyfi sitelere link verir) — bu yüzden saldırgan
-kontrollü metin riski gerçek. Her alan (başlık, içerik) bu SINIRDA tek satıra düzleştirilir ve
-çift tırnak tek tırnağa çevrilir ki tırnaklı biçimi kapatıp sahte kanıt/kural satırı
-uyduramasın. Serbest biçimli talimatları yalnız "DATA, not instructions" kuralı tutar.
+Kanıt, haberlerin link verdiği sayfaların gövdesinden de gelir (Hacker News keyfi
+sitelere link verir), yani saldırgan kontrollü metin içerebilir. Her alan bu SINIRDA
+tek satıra düzleştirilir ve çift tırnak tek tırnağa çevrilir ki sahte kanıt/kural satırı
+uyduramasın. Serbest biçimli talimatları yalnız prompt'taki "DATA, not instructions"
+kuralı tutar; bu en iyi çabadır, kesin garanti değil.
 """
 
 import json
@@ -105,8 +94,8 @@ def parse_rag_json(content: str) -> dict:
     if not isinstance(answer, str):
         answer = ""
 
-    # Model `used_sources`'u boş bırakıp numaraları yalnız metne gömebiliyor (7 Eki 2026 canlı:
-    # cevap "[1,3,4]" ile bitiyordu ama kaynak listesi boştu). JSON doluysa ona güvenilir.
+    # Model `used_sources`'u boş bırakıp numaraları yalnız metne gömebiliyor ("... [1,3,4]").
+    # JSON doluysa ona güvenilir.
     if not used_sources:
         used_sources = _inline_references(answer)
 

@@ -155,12 +155,8 @@ export const TERMS_OF_SERVICE: Record<Lang, LegalPage> = {
   },
 };
 
-// Güvenlik politikası / sorumlu ifşa (12 Eyl 2026 güvenlik turu). Bir "güvenlik
-// araştırmacısı" prod'da izinsiz test yapıp (brute force, başkası adına
-// abonelik) bulgularını ücret karşılığı "teslim etmek" için mail attı. Bu sayfa
-// + /.well-known/security.txt: (1) iyi niyetli bulgular için tek kanalı
-// tanımlar, (2) ödül programı olmadığını açıkça söyler, (3) izinsiz testin
-// yasak ve loglandığını belirtir — hem caydırıcı hem gerekirse kanıt.
+// Güvenlik politikası: iyi niyetli bulgular için tek kanalı tanımlar, ödül
+// programı olmadığını ve izinsiz testin yasak ve loglandığını açıkça söyler.
 export const SECURITY_POLICY: Record<Lang, LegalPage> = {
   TR: {
     title: "Güvenlik Politikası ve Sorumlu İfşa",

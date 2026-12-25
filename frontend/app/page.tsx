@@ -24,10 +24,7 @@ export default function LandingPage() {
   const primaryHref = user ? "/dashboard" : "/auth/register";
   const primaryLabel = user ? t.ctaAuthed : t.ctaPrimary;
 
-  // "825+" idi — bu bir ölçüm değil, çok eski (v1.11 öncesi) bir hata anındaki
-  // ChromaDB indeks sayısıydı, koda sabit yazılmış kalmıştı (18 Ağu 2026'da
-  // kullanıcı "bu sayılar ne zamandan kalma" diye sorunca fark edildi). İkisi de
-  // public/auth'suz uçlar — kayıt/giriş gerektirmiyor.
+  // Sayılar canlı ve oturumsuz uçlardan gelir, koda sabit yazılmaz.
   const [liveArticleCount, setLiveArticleCount] = useState<number | null>(null);
   const [liveSourceCount, setLiveSourceCount] = useState<number | null>(null);
 
@@ -57,11 +54,8 @@ export default function LandingPage() {
     <div style={{ minHeight: "100vh" }}>
       <Navbar />
 
-      {/* Hero — sol: manşet + CTA, sağ: GERÇEK verilerle beslenen canlı akış
-          (LiveWireStrip) — ürünün "sürekli canlı besleme" farkını süsle değil
-          fonksiyonla gösteriyor (18 Eylül 2026 yenileme). auto-fit grid: dar
-          ekranda tek sütuna düşer, sabit bir breakpoint gerekmez (Features/
-          Pricing bölümleriyle aynı, kanıtlanmış desen). */}
+      {/* Hero — sol: manşet + CTA, sağ: gerçek verili canlı akış (LiveWireStrip).
+          auto-fit grid dar ekranda tek sütuna düşer. */}
       <section style={{ padding: "72px 20px 64px" }}>
         <div style={{
           maxWidth: 1180, margin: "0 auto", display: "grid",
@@ -88,10 +82,7 @@ export default function LandingPage() {
               <Link href={primaryHref} className="btn-primary" style={{ fontSize: "0.95rem", padding: "11px 28px" }}>
                 {primaryLabel}
               </Link>
-              {/* Kayıt/giriş gerektirmez — sayfanın altındaki canlı arama demosuna kaydırır.
-                  Önceden ikisi de /dashboard'a gidiyordu (giriş yapmış kullanıcıda hem
-                  birincil hem ikincil buton aynı yere), "Demo Görüntüle" fiilen "Panele
-                  Git"in kopyasıydı — 18 Ağu 2026'da kullanıcı bulgusu. */}
+              {/* Giriş gerektirmez: sayfanın altındaki canlı arama demosuna kaydırır. */}
               <Link href="#demo" className="btn-secondary" style={{ fontSize: "0.95rem", padding: "11px 28px" }}>
                 {t.ctaSecondary}
               </Link>
@@ -120,9 +111,7 @@ export default function LandingPage() {
 
       <PromoVideo />
 
-      {/* "Bir haber kartında neler var" — kullanıcıların Kaydet/güvenilirlik
-          skoru/Sor'u fark etmediği geri bildirimi üzerine eklendi (18 Eylül
-          2026). Gerçek bir kartın statik kopyası + numaralı pin'ler. */}
+      {/* "Bir haber kartında neler var": gerçek bir kartın statik kopyası + numaralı pin'ler. */}
       <section style={{ maxWidth: 1100, margin: "0 auto", padding: "16px 20px 72px" }}>
         <h2 style={{ fontSize: "1.7rem", fontWeight: 700, color: "var(--text)", marginBottom: 10 }}>
           {t.spotlightTitle}
@@ -174,11 +163,8 @@ export default function LandingPage() {
                 <p style={{ fontSize: "0.875rem", color: "var(--text2)", lineHeight: 1.65 }}>{f.desc}</p>
               </>
             );
-            // Bülten/Export/İletişim gerçek bir hedefe gidiyor (/account,
-            // /contact) — kullanıcı bunları "sadece anlatmakla kalmayıp
-            // faydalanabilsinler" istedi, o yüzden tıklanabilir (18 Eylül
-            // 2026). İlk üç özellik tek bir sayfa değil, tüm deneyime yayılan
-            // davranışlar — onlar statik kart olarak kalıyor.
+            // Gerçek bir hedefi olanlar (Bülten/Export/İletişim) tıklanabilir; diğerleri
+            // tek sayfası olmayan davranışlar, statik kart kalır.
             return f.href ? (
               <Link key={f.title} href={f.href} className="card" style={{ textDecoration: "none", display: "block" }}>
                 {body}

@@ -23,9 +23,8 @@ const ASSIGNABLE_TIERS = ["free", "pro", "enterprise"]; // filtre "" hariç
 const ROLE_RANK: Record<Role, number> = { user: 0, moderator: 1, admin: 2, owner: 3 };
 const ASSIGNABLE_ROLES: Role[] = ["user", "moderator", "admin"]; // owner asla atanamaz
 
-// Sıralanabilir sütunlar (roadmap #16) — sadece Rol/Tier/Kayıt tarihi/Durum.
-// Rol ve Tier ALFABETİK değil RANK'e göre sıralanır (aksi halde "admin"
-// alfabetik olarak "moderator"dan önce gelir, anlamsız bir sıra üretir).
+// Rol ve Tier alfabetik değil RANK'e göre sıralanır ("admin" alfabetik olarak
+// "moderator"dan önce gelirdi).
 type SortKey = "tier" | "role" | "status" | "joined";
 type SortDir = "asc" | "desc";
 const TIER_RANK: Record<string, number> = { free: 0, pro: 1, enterprise: 2 };

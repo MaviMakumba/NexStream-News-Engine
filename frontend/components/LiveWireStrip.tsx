@@ -1,13 +1,7 @@
 "use client";
 
-// Anasayfa hero'sunun sağ paneli — ürünün asıl farkını (sürekli canlı
-// besleme) süs olarak değil GERÇEK veriyle gösterir (18 Eylül 2026 yenileme).
-//
-// Gerçek WebSocket canlı akışı (/ws/feed, bkz. useLiveFeed.ts) Pro-özel —
-// anonim ziyaretçide "kilitli" ekranı gösterirdi, bu da pazarlama sayfasının
-// tam anlatmaya çalıştığı şeyi (ürünün ne yaptığını) baştan kilitlerdi. Onun
-// yerine tamamen public olan /feed.xml'i periyodik çekiyoruz (footer'daki
-// "RSS" linkiyle aynı uç) — dürüst, kota/oturum gerektirmez.
+// Anasayfa hero'sunun sağ paneli — canlı akışı gerçek veriyle gösterir.
+// /ws/feed Pro'ya özel olduğu için herkese açık /feed.xml periyodik çekilir.
 
 import { useEffect, useRef, useState } from "react";
 import { BASE } from "@/lib/api";

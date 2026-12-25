@@ -1,11 +1,8 @@
 """TLS sertifika süresi izleme — nginx'in GERÇEKTEN sunduğu sertifikayı ölçer.
 
-16 Ara 2026 dersi: certbot sertifikayı 11 Kasım'da diskte doğru yeniledi ama
-nginx 25 Ekim'den beri reload görmediği için hafızadaki eski sertifikayı
-sunmaya devam etti; 11 Aralık'ta süresi doldu, Cloudflare 526 verdi ve site
-~5 gün kimse fark etmeden kapalı kaldı. Diskteki dosyaya bakan bir kontrol bunu
-YAKALAMAZDI (dosya doğruydu) — bu yüzden nginx'e TLS el sıkışmasıyla bağlanıp
-sunulan sertifikanın kendisini okuyoruz.
+Diskteki dosyaya bakmak yetmez: certbot dosyayı yeniler ama nginx reload edilmezse
+hafızadaki eski sertifikayı sunmaya devam eder (süresi dolunca Cloudflare 526 verir).
+Bu yüzden nginx'e TLS el sıkışmasıyla bağlanıp sunulan sertifika okunur.
 
 Sonuç `nexstream_tls_cert_days_remaining` gauge'una yazılır; Grafana alert'i
 (`infra/grafana/provisioning/alerting/rules.yml`) 14 günün altında uyarır.
@@ -13,9 +10,8 @@ Doğrulanamayan (süresi dolmuş/yanlış isimli) sertifika -1 olarak raporlanı
 Bağlantı hatası (nginx kapalı) değeri DEĞİŞTİRMEZ, sadece sayaç artar — "ağ
 sorunu" ile "sertifika geçersiz"i karıştırmamak için.
 
-main.py lifespan'inde background task olarak çalışır; prod'da `--workers 2`
-yüzünden iki kopya koşar — salt okunur ve idempotent olduğu için zararsız
-(her process kendi /metrics'ini doldurur).
+main.py lifespan'inde background task olarak çalışır; prod'da 2 worker yüzünden iki
+kopya koşar, salt okunur olduğu için zararsız.
 """
 
 import asyncio

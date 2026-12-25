@@ -180,10 +180,8 @@ class SponsorORM(Base):
 
 
 class ContactMessageORM(Base):
-    """Roadmap madde 26 (CLAUDE.md): /contact formundan gelen mesajlar sadece
-    e-postayla DEĞİL, buraya da yazılır — e-posta spam'e düşse/gecikse/
-    başarısız olsa bile mesaj admin panelden (`/admin/contact-messages`)
-    görülebilir kalır."""
+    """/contact formundan gelen mesajlar. E-posta kaybolsa bile admin panelden
+    (`/admin/contact-messages`) görülebilsin diye saklanır."""
     __tablename__ = "contact_messages"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -205,8 +203,8 @@ class JobRunORM(Base):
 
 
 class SecurityEventORM(Base):
-    """Güvenlik günlüğü (13 Eyl 2026) — bkz. domain/models/security_event.py.
-    Kişisel veri (IP/e-posta/UA) içerir, retention job 90 gün sonra siler."""
+    """Güvenlik günlüğü — bkz. domain/models/security_event.py. Kişisel veri
+    (IP/e-posta/UA) içerir, retention job 90 gün sonra siler."""
     __tablename__ = "security_events"
 
     id = Column(Integer, primary_key=True, index=True)

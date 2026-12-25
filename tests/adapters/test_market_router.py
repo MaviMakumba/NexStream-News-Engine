@@ -24,19 +24,12 @@ def _override(app_client, cache, market):
     app_client.app.dependency_overrides[get_market_data_adapter] = lambda: market
 
 
-def _clear(app_client):
-    app_client.app.dependency_overrides.clear()
-
-
 def test_ticker_returns_cached_snapshot_without_calling_market(app_client):
     cache = MagicMock()
     cache.get.return_value = _snapshot().model_dump(mode="json")
     market = MagicMock()
     _override(app_client, cache, market)
-    try:
-        r = app_client.get("/market/ticker")
-    finally:
-        _clear(app_client)
+    r = app_client.get("/market/ticker")
 
     assert r.status_code == 200
     assert r.json()["usd_try"]["value"] == 100.0
@@ -49,10 +42,7 @@ def test_ticker_fetches_and_caches_on_miss(app_client):
     market = MagicMock()
     market.get_snapshot.return_value = _snapshot()
     _override(app_client, cache, market)
-    try:
-        r = app_client.get("/market/ticker")
-    finally:
-        _clear(app_client)
+    r = app_client.get("/market/ticker")
 
     assert r.status_code == 200
     assert r.json()["stale"] is False
@@ -74,10 +64,7 @@ def test_ticker_falls_back_to_last_good_on_failure(app_client):
     market = MagicMock()
     market.get_snapshot.side_effect = MarketDataError("boom")
     _override(app_client, cache, market)
-    try:
-        r = app_client.get("/market/ticker")
-    finally:
-        _clear(app_client)
+    r = app_client.get("/market/ticker")
 
     assert r.status_code == 200
     assert r.json()["stale"] is True
@@ -89,9 +76,6 @@ def test_ticker_returns_204_when_no_data_ever_fetched(app_client):
     market = MagicMock()
     market.get_snapshot.side_effect = MarketDataError("boom")
     _override(app_client, cache, market)
-    try:
-        r = app_client.get("/market/ticker")
-    finally:
-        _clear(app_client)
+    r = app_client.get("/market/ticker")
 
     assert r.status_code == 204

@@ -13,10 +13,8 @@ from src.infrastructure.config.settings import settings
 def constant_time_equals(a: str, b: str) -> bool:
     """Sabit zamanlı string karşılaştırması, ASCII dışı girdide ÇÖKMEZ.
 
-    `secrets.compare_digest(str, str)` ASCII dışı karakterde TypeError atar
-    (15 Ekim 2026, Sentry PYTHON-FASTAPI-19: iptal linkindeki token → 500).
-    Dışarıdan gelen değerleri bytes'a çevirip karşılaştırmak hem bunu önler
-    hem de zamanlama özelliğini korur.
+    `secrets.compare_digest(str, str)` ASCII dışı karakterde TypeError atar (→ 500);
+    bytes'a çevirmek bunu önler ve zamanlama özelliğini korur.
     """
     return secrets.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
 

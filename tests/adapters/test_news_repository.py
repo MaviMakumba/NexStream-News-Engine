@@ -1,19 +1,10 @@
 from datetime import datetime, timezone, timedelta
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from src.infrastructure.config.database import Base
 from src.adapters.repositories.news_repository import NewsRepository
 from src.adapters.repositories.news_orm import NewsORM
 from src.domain.models.article import Article
+from tests.support import make_session
 
 # Her test için temiz in-memory SQLite DB
-def make_session():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.drop_all(engine)   
-    Base.metadata.create_all(engine)
-    Session = sessionmaker(bind=engine)
-    return Session()
-
 def make_article(url="https://bbc.com/test"):
     return Article(
         title="Test Haberi",

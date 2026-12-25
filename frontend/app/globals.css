@@ -168,17 +168,9 @@
 }
 
 /* ── Day (clean / readable, DEFAULT) ─────────────────────────────────
-   18 Eylül 2026: "çok AI/generic duruyor" geri bildirimi üzerine paleti
-   editoryal bir kimliğe (gazete kırmızısı vurgu + Newsreader serif başlık
-   fontu) yenilendi. Bilinçli olarak sayfa-özel bir sınıfa DEĞİL — doğrudan
-   bu temaya yazıldı, kullanıcı "temalar değiştikçe sayfanın değişmesi güzel
-   bir özellik, kalsın" dedi (yani anasayfa da dashboard/admin gibi
-   diğer 9 tema seçiliyken kendi kimliğini korur, sadece Day aktifken bu
-   editoryal görünüm devreye girer).
-   Arka plan: sıcak/glare'siz beyaz — pure white'ın telefon ekranında "buz
-   parlaması" yaptığı 21 Ağu 2026 kullanıcı testinde bulunmuştu, o sıcaklık
-   seviyesi korunuyor (bkz. eski #f3f1ec), sadece ton tazelendi. Text/accent
-   kontrastı WCAG AA'yı koruyacak şekilde ayarlandı. */
+   Editoryal palet (gazete kırmızısı + Newsreader) yalnız bu temada; anasayfa
+   diğer temalarda onların kimliğini alır. Arka plan pure white değil: telefonda
+   parlıyordu. Kontrast WCAG AA. */
 [data-theme="day"] {
   --chip: rgba(0, 0, 0, .05);
   --font-body: "Inter", sans-serif;
@@ -241,11 +233,8 @@
 ═══════════════════════════════════════════════════════════════════ */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-/* overflow-x burada da tekrarlandı (1 Eyl 2026) — body'deki tek başına
-   çoğu tarayıcıda yeterli (spec'e göre viewport'a "propagate" ediyor) ama
-   mobil Safari'nin bu konuda bilinen tutarsızlıkları var. İkisi birden,
-   ileride benzer bir taşma (bkz. NewsCard.tsx entity chip düzeltmesi) tekrar
-   sızarsa bile sayfanın yatay kaymasına karşı ek bir güvenlik katmanı. */
+/* body'dekiyle birlikte: mobil Safari overflow-x'i tek başına body'den
+   güvenilir biçimde devralmıyor. */
 html { scroll-behavior: smooth; overflow-x: hidden; }
 
 body {
@@ -388,17 +377,9 @@ select option {
     white-space: nowrap; flex-shrink: 0;
   }
 
-  /* Kart footer aksiyonları (İlgili / Kaynaklar / Dinle / Kaydet). Eskiden
-     çıplak emoji + var(--text3), arka plan/kontur yoktu — 9 temanın hiçbirinde
-     "buton" gibi okunmuyordu, kaydet ikonu özellikle küçük ve fark edilmezdi
-     (20 Ağu 2026'da kullanıcı bulgusu). Emoji glifin kendi rengi CSS `color`
-     ile değiştirilemediği için görünürlük emoji rengine değil bu chip'in
-     zemin+kontur+boyutuna dayanıyor. Zemin opaklığı bilinçli olarak DÜŞÜK
-     (.10) tutuldu: koyu temalarda zaten yüksek kontrast var (text2 zemine
-     göre 6.5–9:1), gündüz temasında ise yüksek opaklık tam tersi etki yapıp
-     kontrastı düşürüyordu (relative-luminance ile doğrulandı — bkz. CLAUDE.md
-     "WCAG Kontrast Yöntemi").
-  */
+  /* Kart footer aksiyonları (İlgili / Kaynaklar / Dinle / Kaydet). Emojinin
+     rengi CSS ile değişmez, görünürlüğü zemin + kontur + boyut sağlar. Zemin
+     opaklığı bilerek düşük (.10): yükseği gündüz temasında kontrastı düşürür. */
   .icon-chip {
     display: inline-flex; align-items: center; gap: 5px;
     padding: 6px 10px; min-height: 30px; border-radius: calc(var(--radius) * 0.6);
@@ -473,9 +454,9 @@ select option {
 }
 
 /* ═══════════════════════════════════════════════════════════════════
-   MOBİL / DOKUNMATİK SERTLEŞTİRME (29 Eylül 2026 mobil kullanılabilirlik turu)
-   Tek noktadan, bileşenlere dokunmadan: yeni bir input/buton/link eklendiğinde
-   de otomatik uygulanır. Doğrulama: `npm run test:mobile` (e2e/mobile-usability).
+   MOBİL / DOKUNMATİK
+   Tek noktadan: yeni input/buton/link de otomatik kapsanır.
+   Doğrulama: `npm run test:mobile` (e2e/mobile-usability).
 ═══════════════════════════════════════════════════════════════════ */
 
 html { -webkit-text-size-adjust: 100%; }

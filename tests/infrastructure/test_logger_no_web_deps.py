@@ -1,13 +1,5 @@
-"""Logger modülü web framework'e BAĞIMLI OLMAMALI (13 Eylül 2026 prod kesintisi).
-
-`logger.py` request_id için `adapters/api/request_context`'i import edince o da
-`fastapi`'yi çekti; scheduler `Dockerfile.light` (requirements-light, fastapi
-YOK) ile çalıştığı için `setup_logging` import'unda `ModuleNotFoundError` ile
-crash-loop'a girdi (restarts=10, 10 dk boyunca scrape tetiklenmedi). Kural:
-`src/infrastructure/*` HİÇBİR ZAMAN `src/adapters/*` import etmez (bağımlılık
-yönü Adapter → Application → Domain, infrastructure en altta); request_id
-ContextVar'ı bu yüzden infrastructure'da yaşar, adapter onu sarar.
-"""
+"""`src/infrastructure` HİÇBİR ZAMAN `src/adapters` import etmez: scheduler fastapi'siz
+imajla koşar, aksi açılışta ModuleNotFoundError ile çökertir."""
 
 import subprocess
 import sys

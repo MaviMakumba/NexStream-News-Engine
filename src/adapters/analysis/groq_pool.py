@@ -1,17 +1,7 @@
-"""Groq ana analiz pipeline'ı için havuz bölme — TPM darboğazını iki bağımsız
-model kovasına dağıtır (spec: docs/superpowers/specs/2026-09-10-groq-darbogazi-design.md).
+"""Haber analizi için Groq model havuzu.
 
-10 Eylül 2026'da canlıda ölçüldü: openai/gpt-oss-20b TEK BAŞINA 17 kaynağın
-trafiğini karşılayamıyordu (TPM=8000, tek bir istek 184s'lik proaktif
-beklemeye takıldı). qwen/qwen3.8-27b AYRI bir 8000 TPM kovasına sahip
-(gerçek Groq header'larıyla doğrulandı) ve gpt-oss ailesi gibi content/
-reasoning ayrımı temiz (qwen3.6-27b'nin aksine - o <think> etiketini content
-içine gömüyor, KULLANILMADI).
-
-Kaynak->model statik ataması YOK: her çağrıda hangi modelin bütçesi daha
-rahatsa oraya gidilir (GroqAnalyzer'ın zaten okuduğu x-ratelimit-remaining-
-tokens header'ının doğal bir uzantısı). Yeni bir kaynak eklenince hiçbir ek
-karar/config gerekmez.
+Her modelin kotası bağımsızdır; yük aralarında dağıtılır. Kaynak → model ataması
+YOK: her çağrıda bütçesi en rahat modele gidilir, yeni kaynak eklemek ek ayar istemez.
 """
 
 import logging
@@ -50,18 +40,12 @@ def pick_least_loaded(models: list[str]) -> str:
 class PooledGroqAnalyzer(AnalysisPort):
     """Her çağrıda soğumada OLMAYAN modeller arasından en rahatını seçer.
 
-    28 Eyl 2026: seçim sadece TPM'e bakıyordu, bağlayıcı limit ise günlük
-    token kovası (TPD) çıktı — 20b 429 alınca aynı modelde ~200 sn uyunuyor,
-    qwen'in kotası boş kalıyordu (24 saatte 248K'ya 1.3K token). Artık 429
-    alan model Retry-After kadar soğumaya alınır ve istek hemen diğer modele
-    gider; sadece HEPSİ soğumadaysa en erken açılacak olan beklenir.
+    429 alan model Retry-After kadar soğumaya alınır ve istek hemen diğer modele gider;
+    yalnız HEPSİ soğumadaysa en erken açılacak olan beklenir. Günlük kota dolunca aynı
+    modelde beklemek diğerinin kotasını boşa harcardı.
 
-    7 Eki 2026: iki birincil model akşamları günlük kotada (TPD) birlikte
-    tükeniyordu (24 saatte ~437K token, kapasite ~400K) ve haberlerin ~%13'ü
-    nötr-fallback'e düşüyordu. `overflow_models` ayrı bir TPD havuzu açan ama
-    başka tüketicilerle (RAG/sorgu genişletme) paylaşılan modelleri taşır:
-    yalnız birincillerin HEPSİ soğumadayken kullanılır, böylece interaktif
-    özellikler bu kotayı gereksiz yere yememiş olur.
+    `overflow_models` Soru Sor ve arama genişletmeyle paylaşılır: yalnız birincillerin
+    HEPSİ soğumadayken kullanılır ki interaktif özelliklerin kotası boşa gitmesin.
     """
 
     # Tüm modellerin sürekli 429 döndüğü patolojik durumda sonsuz döngüye

@@ -20,9 +20,8 @@ class _JSONFormatter(logging.Formatter):
             "logger": record.name,
             "msg": record.getMessage(),
         }
-        # Uçtan uca izleme (13 Eyl 2026): nginx access log ↔ app log ↔
-        # security_events aynı request_id ile bağlanır. İstek dışı (worker,
-        # startup) satırlarda alan hiç yazılmaz.
+        # Uçtan uca izleme: nginx access log ↔ app log ↔ security_events aynı request_id ile
+        # bağlanır. İstek dışı (worker, startup) satırlarda alan hiç yazılmaz.
         request_id = current_request_id()
         if request_id:
             entry["request_id"] = request_id

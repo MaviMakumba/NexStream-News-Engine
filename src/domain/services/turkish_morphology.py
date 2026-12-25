@@ -1,14 +1,11 @@
 """Pragmatik Türkçe çekim eki tanıma — gerçek morfolojik analiz DEĞİL.
 
 Anahtar kelime eşleştirmesi "kelimenin BAŞINDA" arar ki çekimleri yakalasın
-("tren" → "trenin", "trenler", "trende"). Ama saf önek eşleşmesi kökle
-BAŞLAYAN her kelimeyi de yakalar: "tren" → "Trendyol", "trend" (29 Eylül 2026'da
-canlı bülten e-postasında bulundu: HT Spor'un "Trendyol Süper Lig" haberi "tren"
-anahtar kelimesiyle eşleşti). Çözüm: kökten sonra kalan parça BOŞ ya da geçerli
-bir çekim-eki DİZİSİ olmalı; "dyol", "d" gibi artıklar çekim eki değildir.
+("tren" → "trenin", "trenler"). Ama saf önek eşleşmesi "Trendyol"u, "trend"i de
+yakalar. Çözüm: kökten sonra kalan parça BOŞ ya da geçerli bir çekim-eki DİZİSİ
+olmalı; "dyol", "d" gibi artıklar çekim eki değildir.
 
-Ek listesi `news_service._stem_tr` tarafından da kullanılır (tek doğruluk kaynağı,
-application → domain bağımlılık yönü korunur).
+Ek listesi `news_service._stem_tr` tarafından da kullanılır (tek doğruluk kaynağı).
 """
 
 import re

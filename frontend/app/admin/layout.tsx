@@ -53,14 +53,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
         ) : (
         <>
-        {/* Tabs — dar ekranda 5 sekme (Kullanıcılar..Güvenlik) yan yana
-            container'dan taşıyordu; `body`'deki global `overflow-x: hidden`
-            (globals.css) bu taşmayı sayfa kaydırmasına çevirmek yerine
-            SESSİZCE KIRPIYORDU — İletişim/Güvenlik sekmeleri mobilde hiç
-            görünmüyor, dokunulamıyordu (18 Eylül 2026, kullanıcı bulgusu).
-            Fix: sekme çubuğunun KENDİSİ yatay kaydırılabilir (yatay scroll
-            page'e değil bu div'e hapsedilir), her sekme flexShrink:0 ile
-            sabit genişliğini korur. */}
+        {/* Sekme çubuğu KENDİ içinde yatay kayar: body'deki overflow-x:hidden taşan
+            sekmeleri dar ekranda sessizce kırpıyordu. */}
         <div style={{ display: "flex", gap: 6, marginBottom: 28, padding: 4,
                       background: "var(--surface)", border: "1px solid var(--border)",
                       borderRadius: 12, width: "fit-content", maxWidth: "100%",

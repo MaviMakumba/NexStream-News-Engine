@@ -114,14 +114,8 @@ def test_matched_keyword_still_matches_inflected_suffix():
 
 
 def test_matched_keyword_does_not_match_false_friend_altinda():
-    """27 Ağu 2026 bug: 'altın' (gold) kökü 'altında'/'altındaki' ("alt" [under]
-    kelimesinin çekimli hali, "altı" + buffer "n" + "da/daki") ile harf
-    düzeyinde çakışıyor — 'İşgal altındaki topraklar' gibi altınla hiç ilgisi
-    olmayan bir haber 'altın' uyarısını tetikliyordu. Bu ikisi gerçek
-    morfolojik analiz olmadan ayırt edilemez (aynı harfler), bu yüzden bilinen
-    çakışan tam kelimeler için küçük bir istisna listesi (_FALSE_FRIEND_WORDS)
-    gerekiyor — \\b-anchor tek başına yetmiyor çünkü 'altında' önünde gerçek
-    bir kelime sınırı var (bkz. gözaltı bug'ından farkı)."""
+    """'altın' (gold) ile 'altında'/'altındaki' aynı harflerle başlar; 'İşgal altındaki
+    topraklar' haberi 'altın' uyarısını tetiklememeli."""
     article = _article(title="İşgal altındaki topraklarda gerginlik sürüyor", topic="World")
     assert matched_keyword(article, ["altın"]) is None
 

@@ -1,17 +1,10 @@
-"""İstek bağlamı: gerçek istemci IP'si + uçtan uca request_id (13 Eylül 2026).
+"""İstek bağlamı: gerçek istemci IP'si + uçtan uca request_id.
 
-Güven sınırı — neden `X-Real-IP`/`X-Request-ID` header'larına güveniyoruz:
-prod'da app iç ağda, sadece nginx ulaşıyor (SG: origin'e yalnızca Cloudflare);
-nginx her iki header'ı da KENDİ değerleriyle yazar (`proxy_set_header X-Real-IP
-$remote_addr`, `X-Request-ID $request_id`), istemcinin gönderdiğini ezer;
-`$remote_addr` da Cloudflare `set_real_ip_from` düzeltmesinden geçmiştir.
-Header yoksa (dev, doğrudan 8000 portu) bağlantı adresine / kendi ürettiğimiz
-id'ye düşeriz.
-
-Bulgu: uvicorn `--proxy-headers`/`--forwarded-allow-ips` ile başlatılmadığı
-için `request.client.host` prod'da NGINX'in iç IP'siydi — slowapi
-`get_remote_address` ile tüm ziyaretçileri tek kovada sayıyordu. `client_ip`
-artık limiter'ın da anahtarı (limiter.py).
+Güven sınırı — neden `X-Real-IP`/`X-Request-ID` header'larına güveniyoruz: prod'da
+app'e yalnız nginx ulaşır ve her iki header'ı KENDİ değeriyle ezer; `$remote_addr` da
+Cloudflare `set_real_ip_from` düzeltmesinden geçmiştir. Header yoksa (dev) bağlantı
+adresine / kendi ürettiğimiz id'ye düşeriz. `request.client.host` prod'da nginx'in iç
+IP'sidir, kullanma.
 
 `request_id` bir ContextVar'da tutulur: JSON logger her satıra ekler, güvenlik
 günlüğü (`security_audit.py`) satıra yazar, yanıt header'ında geri döner.

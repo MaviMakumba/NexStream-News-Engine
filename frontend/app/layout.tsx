@@ -14,9 +14,8 @@ const SITE_DESCRIPTION = "Türkiye ve dünyadan yapay zeka destekli haber analiz
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  // Her sayfa kendi (sorgu parametresiz) URL'ini canonical ilan eder — Search Console
-  // "standart sayfa olmadan kopya" uyarısı (7 Eki 2026, anasayfa). "./" metadataBase
-  // ile sayfanın kendi yoluna çözülür.
+  // Her sayfa kendi (sorgu parametresiz) URL'ini canonical ilan eder; "./"
+  // metadataBase ile sayfanın kendi yoluna çözülür.
   alternates: { canonical: "./" },
   title: { template: "%s — NexStream", default: SITE_TITLE },
   description: SITE_DESCRIPTION,
@@ -60,10 +59,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // Day temasının --bg'siyle senkron (18 Eylül 2026 yenilemesi) — mobil
-  // tarayıcı chrome/status bar rengi. Diğer 9 sinematik temanın ayrı ayrı
-  // bir themeColor'ı yok (bilinçli basitleştirme), bu yüzden sadece
-  // varsayılan (Day) ile eşleşmesi yeterli.
+  // Varsayılan (Day) temanın --bg'siyle aynı olmalı — mobil tarayıcı çubuğu rengi.
   themeColor: "#f5f1e8",
 };
 

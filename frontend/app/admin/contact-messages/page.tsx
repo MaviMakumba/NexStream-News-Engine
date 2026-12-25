@@ -1,12 +1,7 @@
 "use client";
 
-// Admin iletişim mesajları sayfası (roadmap madde 26, 11 Eylül 2026).
-// /contact formundan gelen mesajlar artık DB'ye de yazılıyor — e-posta
-// spam'e düşse/gecikse/başarısız olsa bile mesaj burada kaybolmadan görülür.
-// Erişim: sponsors sayfasıyla aynı desen — moderator+admin session'ı ile
-// otomatik yüklenir, session'sız kullanıcı için paylaşımlı API anahtarı.
-// Okundu işaretleme hassas bir mutasyon değil, moderator da yapabilir
-// (backend'de sponsor CRUD'un aksine require_admin yok).
+// İletişim mesajları: moderator+ oturumuyla otomatik yüklenir, oturumsuz
+// kullanıcı API anahtarı girer. Okundu işaretlemeyi moderator da yapabilir.
 
 import { errorText } from "@/lib/errors";
 import { useCallback, useEffect, useState } from "react";

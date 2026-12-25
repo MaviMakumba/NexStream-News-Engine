@@ -1,13 +1,7 @@
 "use client";
 
-// Anasayfa — "bir haber kartında neler var" bölümü (18 Eylül 2026 yenileme,
-// 18 Eylül 2026'da kullanıcı geri bildirimiyle genişletildi: Dinle/İlgili
-// haberler/Habere git de eklendi, üst meta satırı — kaynak/haber tipi/duygu
-// durumu/anahtar kelimeler — tek bir açıklama cümlesiyle kapsandı, Sor için
-// minik bir örnek diyalog eklendi). Gerçek bir kartın statik bir kopyasını
-// gösterip her butonu numaralı pin'lerle işaretliyoruz — pin'ler
-// işaretledikleri düğmeye/rozete göreceli konumlandığı için (page-wide bir
-// bağlantı çizgisi değil) herhangi bir genişlikte kırılmadan çalışır.
+// Anasayfa — "bir haber kartında neler var": gerçek bir kartın statik kopyası.
+// Pin'ler işaretledikleri düğmeye göreceli konumlanır, her genişlikte çalışır.
 
 import { SentimentBadge } from "./SentimentBadge";
 import { useSettings } from "@/lib/settings-context";

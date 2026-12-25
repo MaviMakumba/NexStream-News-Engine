@@ -1,31 +1,15 @@
-"""UserRepository.delete_user testleri — gerçek in-memory SQLite.
-
-Router seviyesinde (test_account_router.py) UserRepository mock'lanıyor, bu
-dosya asıl silme mantığının HER çocuk tabloyu (session/token/usage_log/
-saved_articles) gerçekten temizlediğini doğrular — bkz. CLAUDE.md'deki
-"bir dosyada kalan tüm okumaları grep'le taramadan bitti deme" dersi, aynı
-mantık silme akışları için de geçerli.
-"""
+"""UserRepository.delete_user HER çocuk tabloyu temizler (gerçek in-memory SQLite;
+router testlerinde repository sahte)."""
 
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
-from src.infrastructure.config.database import Base
 from src.adapters.repositories.user_repository import UserRepository
 from src.adapters.repositories.orm_models import (
     UserORM, UserSessionORM, PasswordResetTokenORM, EmailVerificationTokenORM,
     UsageLogORM, SavedArticleORM,
 )
-
-
-def make_session():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
-    Session = sessionmaker(bind=engine)
-    return Session()
+from tests.support import make_session
 
 
 def _make_user_row(db):
