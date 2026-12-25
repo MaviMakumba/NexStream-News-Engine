@@ -43,6 +43,8 @@ class SearchResult(BaseModel):
     url: str
     score: float
     trust_score: int = 0
+    topic: Optional[str] = None
+    sentiment_label: Optional[str] = None
     created_at: Optional[datetime] = None
 
 

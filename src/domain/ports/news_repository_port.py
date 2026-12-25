@@ -28,7 +28,14 @@ class NewsRepositoryPort(ABC):
         pass
 
     @abstractmethod
-    def keyword_search(self, query: str, limit: int = 10, source: Optional[str] = None, sentiment: Optional[str] = None) -> List[Article]:
+    def keyword_search(self, query: str, limit: int = 10, source: Optional[str] = None,
+                       sentiment: Optional[str] = None, terms: Optional[List[str]] = None) -> List[Article]:
+        pass
+
+    @abstractmethod
+    def search_titles_ignoring_turkish_letters(self, terms: List[str], limit: int) -> List[Article]:
+        """Başlığında Türkçe karaktersiz yazılmış terimlerden ("fenerbahce") biri geçen en yeni haberler.
+        Yalnız başlık: tam metinde aynı sorgu indekssiz ve haber sayısıyla birlikte yavaşlıyor."""
         pass
 
     @abstractmethod

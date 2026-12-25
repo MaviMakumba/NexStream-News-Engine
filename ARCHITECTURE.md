@@ -149,6 +149,7 @@ combined daily cap exceeds 950 articles.
 | POST | `/auth/register` · `/auth/login` · `/auth/logout` | Session-based auth (HttpOnly cookie) |
 | POST | `/auth/resend-verification` · `/auth/verify-email` | Email verification flow |
 | POST | `/auth/forgot-password` · `/auth/reset-password` | Password reset |
+| POST/PATCH | `/auth/change-password` · `/auth/me` | Change password (signs out other devices, revokes API key) · display name |
 | GET/POST/DELETE | `/account/api-key` | Personal `X-User-Key` API key management |
 | GET/POST/PATCH/DELETE | `/subscriptions` | Newsletter / keyword-alert preferences |
 | POST | `/billing/checkout` · `/billing/portal` | Stripe Checkout & billing portal |

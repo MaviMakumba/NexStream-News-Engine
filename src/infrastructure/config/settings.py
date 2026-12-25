@@ -229,6 +229,11 @@ class Settings(BaseSettings):
     search_recency_decay_floor: float = 0.5
     search_recency_window_days: int = 30
 
+    # Sorgudaki hiçbir kelime haberlerde geçmiyorsa anlamsal sonuç ancak bu skorun üstündeyse
+    # gösterilir. 25 Ara 2026'da canlı veride ölçüldü: anlamsız sorgular en çok 0,557 aldı,
+    # yabancı dildeki gerçek sorgular ("minimum wage", "terremoto") 0,58 ve üstü.
+    search_semantic_only_min_score: float = 0.57
+
     # ── Sorgu genişletme (LLM ile ilişkili terim üretme) ──────────────────────
     # false → sorgu genişletme komple kapanır; worker/haber analizi etkilenmez,
     # sadece arama eski (genişletmesiz) haline döner.

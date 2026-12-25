@@ -2,6 +2,13 @@
 
 Yeniler üstte, madde başına bir iki satır. Ayrıntılı eski günlük: [arsiv/changelog-tam.md](arsiv/changelog-tam.md).
 
+## 26 Aralık 2026: arama ve hesap
+
+- Hesap sayfasından isim ve şifre değiştirilir. Şifre değişince diğer cihazlar çıkış yapar, API anahtarı iptal olur.
+- Anlamsız arama ("asdfgh") artık boş döner: haberlerde hiçbir kelimesi geçmeyen sorguda yalnız güçlü anlam eşleşmesi gösterilir. Eşik canlı veride ölçüldü.
+- Türkçe karaktersiz arama çalışır: "fenerbahce maci" → "fenerbahçe maçı".
+- Arama kartında konu ve duygu etiketi.
+
 ## 24 Aralık 2026: tam tarama
 
 **Haber hattı**

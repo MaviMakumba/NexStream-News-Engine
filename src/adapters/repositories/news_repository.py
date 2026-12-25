@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from typing import List, Optional, Tuple
 from src.domain.ports.news_repository_port import NewsRepositoryPort
 from src.domain.models.article import Article
+from src.domain.services.turkish_morphology import ASCII_LETTERS, TR_LETTERS
 from src.adapters.repositories.orm_models import NewsORM
 
 logger = logging.getLogger(__name__)
@@ -286,4 +287,17 @@ class NewsRepository(NewsRepositoryPort):
             q = q.filter(NewsORM.sentiment_label.ilike(f"%{sentiment}%"))
 
         rows = q.order_by(NewsORM.created_at.desc()).limit(limit).all()
+        return [self._to_domain(row) for row in rows]
+
+    def search_titles_ignoring_turkish_letters(self, terms: List[str], limit: int) -> List[Article]:
+        if not terms:
+            return []
+        title = func.translate(NewsORM.title, TR_LETTERS, ASCII_LETTERS)
+        rows = (
+            self.db.query(NewsORM)
+            .filter(or_(*(title.ilike(f"%{term}%") for term in terms)))
+            .order_by(NewsORM.created_at.desc())
+            .limit(limit)
+            .all()
+        )
         return [self._to_domain(row) for row in rows]

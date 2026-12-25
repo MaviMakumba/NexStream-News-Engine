@@ -178,6 +178,14 @@ class UserRepository(UserRepositoryPort):
         self.db.commit()
         return True
 
+    def update_name(self, user_id: int, name: str) -> bool:
+        orm = self.db.query(UserORM).filter(UserORM.id == user_id).first()
+        if not orm:
+            return False
+        orm.name = name
+        self.db.commit()
+        return True
+
     def delete_user(self, user_id: int) -> bool:
         """Kullanıcıyı ve KENDİSİNE bağlı tüm satırları kalıcı olarak siler
         (v2.1.2, hesap silme; v2.2'de saved_articles eklendi). FK CASCADE yok

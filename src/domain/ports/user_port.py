@@ -50,6 +50,9 @@ class UserRepositoryPort(ABC):
     def update_password(self, user_id: int, password_hash: str) -> bool: ...
 
     @abstractmethod
+    def update_name(self, user_id: int, name: str) -> bool: ...
+
+    @abstractmethod
     def delete_user(self, user_id: int) -> bool:
         """Kullanıcıyı ve kendisine bağlı tüm satırları (session/token/usage_log) siler."""
         ...

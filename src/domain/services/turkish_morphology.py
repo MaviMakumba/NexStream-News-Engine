@@ -11,8 +11,10 @@ Ek listesi `news_service._stem_tr` tarafından da kullanılır (tek doğruluk ka
 application → domain bağımlılık yönü korunur).
 """
 
+import re
+from collections import Counter
 from functools import lru_cache
-from typing import Tuple
+from typing import Iterable, Optional, Tuple
 
 # İsim çekim ekleri, en uzun önce (kök kırpma `_stem_tr`'nin sırasına bağlı).
 TR_NOMINAL_SUFFIXES: Tuple[str, ...] = (
@@ -101,3 +103,24 @@ def is_inflection_of(term: str, word: str) -> bool:
     if not word.startswith(term):
         return False
     return _is_suffix_chain(word[len(term):])
+
+
+# Türkçe harf → ASCII karşılığı. Birebir (1 harf → 1 harf): konumlar korunur, SQL `translate` de bunu kullanır.
+TR_LETTERS = "çğıöşüÇĞİÖŞÜ"
+ASCII_LETTERS = "cgiosuCGIOSU"
+_ASCII_TABLE = str.maketrans(TR_LETTERS, ASCII_LETTERS)
+
+
+def to_ascii(text: str) -> str:
+    return text.translate(_ASCII_TABLE)
+
+
+def restore_turkish_letters(term: str, texts: Iterable[str]) -> Optional[str]:
+    """Türkçe karaktersiz yazılmış `term`'in ("fenerbahce") metinlerde en sık geçen gerçek
+    yazımı ("fenerbahçe"); yoksa None. Ön koşul: hepsi Türkçe-uyumlu küçük harf."""
+    spellings: Counter = Counter()
+    for text in texts:
+        for word in re.findall(r"\w+", text):
+            if is_inflection_of(term, to_ascii(word)):
+                spellings[word[:len(term)]] += 1
+    return spellings.most_common(1)[0][0] if spellings else None

@@ -751,7 +751,7 @@ def test_hybrid_search_penalizes_semantic_result_missing_query_entity():
 
     mock_search.search.return_value = [
         {"id": "1", "title": off_topic.title, "summary": "", "source": "BBC", "url": off_topic.url, "score": 0.85, "published_at": None},
-        {"id": "2", "title": on_topic.title, "summary": "", "source": "BBC", "url": on_topic.url, "score": 0.50, "published_at": None},
+        {"id": "2", "title": on_topic.title, "summary": "", "source": "BBC", "url": on_topic.url, "score": 0.60, "published_at": None},
     ]
     mock_repo.keyword_search.return_value = []
     mock_repo.get_articles_by_ids.return_value = [off_topic, on_topic]

@@ -160,3 +160,47 @@ test("arama adres çubuğunda kalır, boş sonuç doğru cümle", async ({ page 
   await page.reload();
   await page.getByText("“ankara & izmir” için sonuç bulunamadı").waitFor();
 });
+
+test("şifre değiştirme: uyuşmayan tekrar istek atmaz, yanlış mevcut şifre oturumu kapatmaz", async ({ page }) => {
+  await asUser(page);
+  const sent: unknown[] = [];
+  let status = 401;
+  await page.route("**/auth/change-password", (r) => {
+    sent.push(r.request().postDataJSON());
+    return json(r, status, status === 401 ? { detail: "Parola yanlış." } : { message: "ok" });
+  });
+  await page.goto("/account");
+  const [current, next, confirm] = ["#password-current", "#password-new", "#password-confirm"].map((s) => page.locator(s));
+  const submit = page.getByRole("button", { name: "Şifreyi Güncelle" });
+  await current.fill("eski-sifre"); await next.fill("yeni-sifre-1"); await confirm.fill("yeni-sifre-2");
+  await submit.click();
+  await expect(page.getByText("Şifreler eşleşmiyor.")).toBeVisible();
+  expect(sent).toHaveLength(0);
+
+  await confirm.fill("yeni-sifre-1");
+  await submit.click();
+  await expect(page.getByText("Parola yanlış.")).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/account");
+
+  status = 200;
+  await submit.click();
+  await expect(page.getByText("Şifren güncellendi.")).toBeVisible();
+  await expect(current).toHaveValue("");
+  expect(sent.at(-1)).toEqual({ current_password: "eski-sifre", new_password: "yeni-sifre-1" });
+});
+
+test("isim değiştirme kaydedilir ve sayfada görünür", async ({ page }) => {
+  await asUser(page);
+  let name = USER.name;
+  await page.route("**/auth/me", (r) => {
+    if (r.request().method() === "PATCH") name = r.request().postDataJSON().name;
+    return json(r, 200, { ...USER, name });
+  });
+  await page.goto("/account");
+  const save = page.getByRole("button", { name: "İsmi Kaydet" });
+  await expect(save).toBeDisabled();
+  await page.locator("#profile-name").fill("  Ayşe Yılmaz ");
+  await save.click();
+  await expect(page.getByText("İsmin güncellendi.")).toBeVisible();
+  await expect(page.getByText("Ayşe Yılmaz", { exact: true }).first()).toBeVisible();
+});

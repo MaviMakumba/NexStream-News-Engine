@@ -26,7 +26,9 @@ from src.domain.policies.ingest_policy import select_for_analysis
 from src.domain.scoring.quality import compute_quality_score
 from src.domain.scoring.credibility import base_credibility, compute_credibility
 from src.domain.services.name_verification import correct_names
-from src.domain.services.turkish_morphology import TR_NOMINAL_SUFFIXES, is_question_word
+from src.domain.services.turkish_morphology import (
+    TR_NOMINAL_SUFFIXES, is_question_word, restore_turkish_letters,
+)
 from src.domain.services.subscriber_matching import matched_keyword, term_occurs_in, FALSE_FRIEND_ROOTS
 from src.domain.ports.question_answering_port import QuestionAnsweringError
 from src.domain.scoring.trust import compute_trust_score
@@ -103,6 +105,8 @@ _EXPANSION_WEIGHT = 0.4
 _CANDIDATE_MULTIPLIER = 3
 _MIN_CANDIDATES = 20
 _MAX_CANDIDATES = 50
+# Daha kısa kelimede Türkçe karakter düzeltmesi denenmez: "on" → "ön" gibi yanlış eşleşme çok.
+_MIN_RESTORABLE_CHARS = 4
 # Genişletilmiş (ikincil) terimler AYRI bir SQL sorgusuyla ve daha küçük bir
 # bütçeyle çekilir — birincil havuzun LIMIT'ini paylaşmasınlar diye (bkz.
 # `hybrid_search`). Bölen mevcut havuz sabitlerinden türetilir: birincil
@@ -296,11 +300,21 @@ class NewsService:
         bkz. spec "arama ilişkisel genişletme" (20 Ağu 2026).
         """
         candidate_size = min(max(n_results * _CANDIDATE_MULTIPLIER, _MIN_CANDIDATES), _MAX_CANDIDATES)
-        anchors = self._query_anchor_terms(query)
         expanded_terms = self._expanded_terms(query)
 
-        semantic_by_id = self._semantic_hits(query, candidate_size, source, sentiment)
+        anchors = self._query_anchor_terms(query)
         keyword_by_id = self._keyword_hits(query, candidate_size, source, sentiment, anchors, expanded_terms)
+        restored = self._restore_turkish_letters(query, [article for _, article in keyword_by_id.values()])
+        if restored != query:
+            query = restored
+            anchors = self._query_anchor_terms(query)
+            keyword_by_id = self._keyword_hits(query, candidate_size, source, sentiment, anchors, expanded_terms)
+
+        semantic_by_id = self._semantic_hits(query, candidate_size, source, sentiment)
+        if not keyword_by_id:
+            # Vektör araması her sorguya bir "en yakın" bulur; "asdfgh" bile sonuç döndürüyordu.
+            semantic_by_id = {cid: hit for cid, hit in semantic_by_id.items()
+                              if hit["score"] >= settings.search_semantic_only_min_score}
         candidate_ids = set(semantic_by_id) | set(keyword_by_id)
         articles_by_id = self._articles_for(candidate_ids)
 
@@ -311,6 +325,43 @@ class NewsService:
         # Eşit skorda daha taze olan önce gelir.
         combined.sort(key=lambda x: (x["score"], x["_recency_factor"]), reverse=True)
         return combined[:n_results]
+
+    def _restore_turkish_letters(self, query: str, matched: List[Article]) -> str:
+        """Türkçe karaktersiz yazılan sorguyu haberlerdeki yazımıyla döner ("fenerbahce maci" →
+        "fenerbahçe maçı"). Yalnız `matched` haberlerin başlığında geçmeyen kelimelere bakılır;
+        gövdeye bakılmaz, çünkü oradaki bağlantı ve etiketler de Türkçe karaktersizdir."""
+        words = re.findall(r"\w+", self._lower_tr_safe(query))
+        found = {w for a in matched for w in re.findall(r"\w+", self._lower_tr_safe(a.title or ""))}
+        # Kök değil kelimenin kendisi aranır: "altin"in kökü "alt" her yerde bulunur.
+        missing = {
+            word: self._stem_tr(word) for word in words
+            if len(word) >= _MIN_RESTORABLE_CHARS and word.isascii() and not is_question_word(word)
+            and not any(f.startswith(word) for f in found)
+        }
+        if not missing:
+            return query
+        try:
+            articles = self.repository.search_titles_ignoring_turkish_letters(list(missing.values()), _MAX_CANDIDATES)
+            texts = [self._searchable_text(a) for a in articles]
+        except Exception as e:
+            logger.warning("Türkçe karakter düzeltmesi başarısız, sorgu olduğu gibi aranıyor: %s", e)
+            return query
+
+        def spelling(word: str) -> str:
+            stem = missing[word]
+            whole = restore_turkish_letters(word, texts)
+            if whole:
+                return whole
+            return (restore_turkish_letters(stem, texts) or stem) + word[len(stem):]
+
+        restored = {word: spelling(word) for word in missing}
+        if all(word == spelled for word, spelled in restored.items()):
+            return query
+        return " ".join(restored.get(word, word) for word in words)
+
+    @staticmethod
+    def _searchable_text(article: Article) -> str:
+        return NewsService._lower_tr_safe(f"{article.title} {article.summary or ''} {article.content or ''}")
 
     def _expanded_terms(self, query: str) -> List[str]:
         """LLM'in önerdiği ilişkili terimler (küçük harf). Fail-open: hata ya da bozuk
@@ -416,6 +467,8 @@ class NewsService:
         data["score"] = round(
             relevance * self._decay_factor(recency) * grounding * (0.7 + 0.3 * credibility), 4)
         data["created_at"] = date_value
+        data["topic"] = article.topic if article else None
+        data["sentiment_label"] = article.sentiment_label if article else None
         data["_recency_factor"] = recency
         data["trust_score"] = compute_trust_score(
             article.quality_score if article else None,

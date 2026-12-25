@@ -32,6 +32,8 @@ class EventType:
     LOGOUT = "logout"
     PASSWORD_RESET_REQUESTED = "password_reset_requested"
     PASSWORD_RESET_DONE = "password_reset_done"
+    PASSWORD_CHANGED = "password_changed"
+    PASSWORD_CHANGE_FAILED = "password_change_failed"   # açık oturumdan yanlış mevcut parola
     EMAIL_VERIFIED = "email_verified"
     ACCOUNT_DELETED = "account_deleted"
     # access

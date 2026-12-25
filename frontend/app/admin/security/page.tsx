@@ -16,7 +16,8 @@ import { UI } from "@/lib/i18n";
 
 const EVENT_TYPES = [
   "register", "login_success", "login_failure", "logout",
-  "password_reset_requested", "password_reset_done", "email_verified", "account_deleted",
+  "password_reset_requested", "password_reset_done", "password_changed", "password_change_failed",
+  "email_verified", "account_deleted",
   "admin_access_denied", "api_key_generated", "api_key_revoked",
   "rate_limited", "role_changed", "user_banned", "user_unbanned", "tier_changed",
   "email_verify_failed", "password_reset_failed", "unsubscribe_token_invalid", "webhook_signature_invalid",
