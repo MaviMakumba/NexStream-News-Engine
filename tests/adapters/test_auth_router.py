@@ -722,6 +722,7 @@ def test_change_password_drops_old_sessions_and_api_key_then_reopens_this_device
     user_id, stored = repo.update_password.call_args[0]
     assert user_id == 1 and stored != "yeni-parola"
     repo.set_api_key.assert_called_once_with(1, None)
+    repo.revoke_reset_tokens.assert_called_once_with(1)
     # Sıra önemli: yeni oturum, eskiler silindikten SONRA açılmalı; yoksa bu cihaz da düşer.
     steps = [c[0] for c in repo.method_calls if c[0] in ("delete_sessions_for_user", "create_session")]
     assert steps == ["delete_sessions_for_user", "create_session"]

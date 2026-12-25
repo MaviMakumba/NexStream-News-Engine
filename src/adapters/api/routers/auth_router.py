@@ -130,9 +130,10 @@ def _set_session_cookie(response: Response, token: str) -> None:
 
 
 def _replace_password(repo: UserRepository, user_id: int, new_password: str) -> None:
-    """Parolayı değiştirir, tüm oturumları ve API anahtarını düşürür: hesaba izinsiz
-    girmiş biri parola yenilendikten sonra içeride kalmasın."""
+    """Parolayı değiştirir; tüm oturumları, API anahtarını ve bekleyen sıfırlama bağlantılarını
+    düşürür: hesaba izinsiz girmiş biri parola yenilendikten sonra içeride kalmasın."""
     repo.update_password(user_id, _hash_password(new_password))
+    repo.revoke_reset_tokens(user_id)
     repo.delete_sessions_for_user(user_id)
     repo.set_api_key(user_id, None)
 

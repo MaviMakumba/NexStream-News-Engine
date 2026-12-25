@@ -261,6 +261,14 @@ class UserRepository(UserRepositoryPort):
         )
         return self._to_reset_token(orm) if orm else None
 
+    def revoke_reset_tokens(self, user_id: int) -> None:
+        (
+            self.db.query(PasswordResetTokenORM)
+            .filter(PasswordResetTokenORM.user_id == user_id, PasswordResetTokenORM.used.is_(False))
+            .update({"used": True}, synchronize_session=False)
+        )
+        self.db.commit()
+
     def mark_reset_token_used(self, token: str) -> bool:
         """Token'ı ATOMİK olarak tüketir; ilk çağrı True, sonrakiler False döner.
 

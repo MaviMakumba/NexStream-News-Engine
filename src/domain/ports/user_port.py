@@ -82,6 +82,11 @@ class UserRepositoryPort(ABC):
     def get_reset_token(self, token: str) -> Optional[PasswordResetToken]: ...
 
     @abstractmethod
+    def revoke_reset_tokens(self, user_id: int) -> None:
+        """Kullanıcının bekleyen tüm sıfırlama bağlantılarını geçersiz kılar."""
+        ...
+
+    @abstractmethod
     def mark_reset_token_used(self, token: str) -> bool:
         """Token'ı atomik olarak tüketir; ilk çağrı True, tekrarlar False."""
         ...
