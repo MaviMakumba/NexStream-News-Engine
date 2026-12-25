@@ -691,3 +691,74 @@ def test_verify_email_used_token_returns_400(client):
 
     assert resp.status_code == 400
     repo_instance.mark_email_verified.assert_not_called()
+
+
+# ── Parola ve isim değiştirme (hesap sayfası) ─────────────────────────────────
+
+@pytest.fixture
+def signed_in(client):
+    """Oturumu açık istemci + auth_router'ın gördüğü sahte repo."""
+    with patch("src.adapters.api.routers.auth_router.UserRepository") as MockRepo, \
+         patch("src.adapters.api.auth_utils.UserRepository") as MockUtilsRepo:
+        MockUtilsRepo.return_value.get_session.return_value = _make_session()
+        MockUtilsRepo.return_value.get_by_id.return_value = _make_user()
+        yield client, MockRepo.return_value
+
+
+_SESSION = {"X-Session-Token": "tok123"}
+_CHANGE = {"current_password": "eski-parola", "new_password": "yeni-parola"}
+
+
+def test_change_password_requires_login(client):
+    assert client.post("/auth/change-password", json=_CHANGE).status_code == 401
+
+
+def test_change_password_drops_old_sessions_and_api_key_then_reopens_this_device(signed_in):
+    client, repo = signed_in
+    with patch("src.adapters.api.routers.auth_router._verify_password", return_value=True):
+        resp = client.post("/auth/change-password", json=_CHANGE, headers=_SESSION)
+
+    assert resp.status_code == 200
+    user_id, stored = repo.update_password.call_args[0]
+    assert user_id == 1 and stored != "yeni-parola"
+    repo.set_api_key.assert_called_once_with(1, None)
+    repo.revoke_reset_tokens.assert_called_once_with(1)
+    # Sıra önemli: yeni oturum, eskiler silindikten SONRA açılmalı; yoksa bu cihaz da düşer.
+    steps = [c[0] for c in repo.method_calls if c[0] in ("delete_sessions_for_user", "create_session")]
+    assert steps == ["delete_sessions_for_user", "create_session"]
+    new_token = repo.create_session.call_args[0][0].token
+    assert f"nxs_session={new_token}" in resp.headers["set-cookie"]
+
+
+def test_change_password_wrong_current_password_changes_nothing_and_is_logged(signed_in):
+    client, repo = signed_in
+    with patch("src.adapters.api.routers.auth_router._verify_password", return_value=False), \
+         patch("src.adapters.api.routers.auth_router.record_security_event") as rec:
+        resp = client.post("/auth/change-password", json=_CHANGE, headers=_SESSION)
+
+    assert resp.status_code == 401
+    repo.update_password.assert_not_called()
+    repo.delete_sessions_for_user.assert_not_called()
+    assert rec.call_args.args[3] == "password_change_failed"
+
+
+def test_change_password_rejects_short_new_password(signed_in):
+    client, repo = signed_in
+    resp = client.post("/auth/change-password", headers=_SESSION,
+                       json={"current_password": "eski-parola", "new_password": "kisa"})
+    assert resp.status_code == 422
+    repo.update_password.assert_not_called()
+
+
+def test_update_name_trims_and_returns_user(signed_in):
+    client, repo = signed_in
+    resp = client.patch("/auth/me", json={"name": "  Ayşe Yılmaz "}, headers=_SESSION)
+
+    assert resp.status_code == 200
+    assert resp.json()["name"] == "Ayşe Yılmaz"
+    repo.update_name.assert_called_once_with(1, "Ayşe Yılmaz")
+
+
+def test_update_name_requires_login_and_fits_column(client, signed_in):
+    assert client.patch("/auth/me", json={"name": "x"}).status_code == 401
+    assert client.patch("/auth/me", json={"name": "x" * 256}, headers=_SESSION).status_code == 422

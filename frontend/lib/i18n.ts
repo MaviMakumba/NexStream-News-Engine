@@ -186,6 +186,11 @@ export const UI: Record<Lang, Record<string, string>> = {
     paymentsSoon: "Ödeme sistemi henüz açık değil.",
     notFoundTitle: "Sayfa bulunamadı", notFoundDesc: "Bağlantı eski ya da hatalı olabilir.", notFoundHome: "Ana sayfaya dön",
 
+    // ── İsim ve şifre değiştirme ──
+    profileSettingsTitle: "İsim ve Şifre", nameSave: "İsmi Kaydet", nameUpdated: "İsmin güncellendi.",
+    currentPasswordLabel: "Mevcut Şifre", passwordChanged: "Şifren güncellendi.",
+    changePasswordNote: "Şifre değişince diğer cihazlardaki oturumların kapanır ve API anahtarın iptal edilir.",
+
     // ── Hesap silme (v2.1.2) ──
     dangerZoneTitle: "Tehlikeli Bölge", dangerZoneDesc: "Hesabını sildiğinde tüm verilerin (oturumlar, API anahtarı, kullanım geçmişi, bülten aboneliği) kalıcı olarak silinir. Bu işlem geri alınamaz.",
     deleteAccountBtn: "Hesabımı Sil", deleteAccountCancel: "Vazgeç",
@@ -476,6 +481,11 @@ export const UI: Record<Lang, Record<string, string>> = {
     apiKeyRevokeConfirm: "Apps using this key will stop working right away. Continue?",
     paymentsSoon: "Payments aren't available yet.",
     notFoundTitle: "Page not found", notFoundDesc: "The link may be old or mistyped.", notFoundHome: "Back to home",
+
+    // ── Name and password ──
+    profileSettingsTitle: "Name and Password", nameSave: "Save Name", nameUpdated: "Your name has been updated.",
+    currentPasswordLabel: "Current Password", passwordChanged: "Your password has been updated.",
+    changePasswordNote: "Changing your password signs you out on other devices and revokes your API key.",
 
     // ── Account deletion (v2.1.2) ──
     dangerZoneTitle: "Danger Zone", dangerZoneDesc: "Deleting your account permanently removes all your data (sessions, API key, usage history, newsletter subscription). This cannot be undone.",

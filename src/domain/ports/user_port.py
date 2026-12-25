@@ -50,6 +50,9 @@ class UserRepositoryPort(ABC):
     def update_password(self, user_id: int, password_hash: str) -> bool: ...
 
     @abstractmethod
+    def update_name(self, user_id: int, name: str) -> bool: ...
+
+    @abstractmethod
     def delete_user(self, user_id: int) -> bool:
         """Kullanıcıyı ve kendisine bağlı tüm satırları (session/token/usage_log) siler."""
         ...
@@ -77,6 +80,11 @@ class UserRepositoryPort(ABC):
 
     @abstractmethod
     def get_reset_token(self, token: str) -> Optional[PasswordResetToken]: ...
+
+    @abstractmethod
+    def revoke_reset_tokens(self, user_id: int) -> None:
+        """Kullanıcının bekleyen tüm sıfırlama bağlantılarını geçersiz kılar."""
+        ...
 
     @abstractmethod
     def mark_reset_token_used(self, token: str) -> bool:

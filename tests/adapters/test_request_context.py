@@ -12,6 +12,7 @@ başlatılmıyor → `request.client.host` prod'da NGINX'in iç IP'si; slowapi
 artık limiter'ın da anahtarı.
 """
 
+from types import SimpleNamespace
 import re
 
 from fastapi import FastAPI, Request
@@ -67,4 +68,5 @@ def test_request_id_header_is_sanitized_and_length_capped():
 
 
 def test_limiter_keys_on_client_ip():
-    assert limiter._key_func is client_ip
+    request = SimpleNamespace(headers={"x-real-ip": "203.0.113.10"}, client=SimpleNamespace(host="172.18.0.2"))
+    assert limiter._key_func(request) == client_ip(request) == "203.0.113.10"

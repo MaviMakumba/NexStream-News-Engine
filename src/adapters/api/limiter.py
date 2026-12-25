@@ -14,8 +14,10 @@ erişilemez olursa istekler 500 ile çökmek yerine in-memory'e düşer (projeni
 genel "exception yut, fallback dön" ilkesiyle tutarlı).
 """
 
+import ipaddress
 from typing import Optional
 
+from fastapi import Request
 from slowapi import Limiter
 from src.adapters.api.request_context import client_ip
 
@@ -32,8 +34,20 @@ def _limiter_storage_uri(redis_url: str) -> Optional[str]:
 # etmediği için bu prod'da NGINX'in iç IP'siydi, yani TÜM ziyaretçiler tek
 # kovada sayılıyordu (bir kötüye kullanan herkesi 429'a düşürebilirdi).
 # client_ip nginx'in yazdığı X-Real-IP'yi (Cloudflare düzeltmeli) okur.
+def rate_limit_key(request: Request) -> str:
+    """IPv4'te adres, IPv6'da /64 ağı: tek ev bağlantısı 2^64 adres kullanabildiği için adres başına sayaç işlemez."""
+    ip = client_ip(request)
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if address.version == 6 and address.ipv4_mapped is None:
+        return str(ipaddress.ip_network((address, 64), strict=False))
+    return ip
+
+
 limiter = Limiter(
-    key_func=client_ip,
+    key_func=rate_limit_key,
     storage_uri=_limiter_storage_uri(settings.redis_url),
     in_memory_fallback_enabled=True,
 )

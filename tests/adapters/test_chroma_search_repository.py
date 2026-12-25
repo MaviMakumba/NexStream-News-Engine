@@ -29,7 +29,7 @@ def make_repo():
         mock_collection = MagicMock()
         mock_client_cls.return_value.get_or_create_collection.return_value = mock_collection
         repo = ChromaSearchRepository(embedder=mock_embedder)
-        repo._mock_collection = mock_collection
+        repo._mock_collection = repo.collection  # ilk erişim bağlanır; sahte istemci hâlâ yerindeyken
     return repo, mock_embedder
 
 

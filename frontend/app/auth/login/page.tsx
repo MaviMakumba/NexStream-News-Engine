@@ -1,5 +1,6 @@
 "use client";
 
+import { safePath } from "@/lib/safe-path";
 import { errorText } from "@/lib/errors";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -11,12 +12,7 @@ import { UI } from "@/lib/i18n";
 
 /** `?next=` yalnız site içi bir yol olabilir (açık yönlendirme olmasın). */
 function nextPath(): string {
-  const next = new URLSearchParams(window.location.search).get("next") ?? "";
-  try {
-    const url = new URL(next, window.location.origin);
-    if (next.startsWith("/") && url.origin === window.location.origin) return url.pathname + url.search + url.hash;
-  } catch {}
-  return "/dashboard";
+  return safePath(new URLSearchParams(window.location.search).get("next"), window.location.origin, "/dashboard");
 }
 
 export default function LoginPage() {

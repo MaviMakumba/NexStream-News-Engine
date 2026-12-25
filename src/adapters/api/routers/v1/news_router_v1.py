@@ -55,13 +55,20 @@ def _export_row(article) -> dict:
     return NewsResponse.model_validate(article).model_dump(mode="json")
 
 
+def _csv_safe(value):
+    """Excel "=", "+", "-", "@" ile başlayan metni formül sayıp çalıştırır; başlığı kaynak site yazar."""
+    if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")):
+        return "'" + value
+    return value
+
+
 def _export_csv_row(article) -> dict:
     """CSV çıktısı için — `entities`/`trust_breakdown` düz bir hücreye sığması
     için JSON string'e çevrilir (nested obje CSV hücresine yazılamaz)."""
     row = _export_row(article)
     row["entities"] = json.dumps(row["entities"], ensure_ascii=False) if row["entities"] else ""
     row["trust_breakdown"] = json.dumps(row["trust_breakdown"], ensure_ascii=False)
-    return row
+    return {key: _csv_safe(value) for key, value in row.items()}
 
 
 @router.get("/news", response_model=NewsPage)

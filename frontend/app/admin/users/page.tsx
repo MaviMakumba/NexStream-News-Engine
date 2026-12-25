@@ -43,6 +43,8 @@ const ROLE_STYLE: Record<Role, React.CSSProperties> = {
   owner:     { background: "var(--accent-soft)",     color: "var(--accent2)", borderColor: "var(--accent-line)" },
 };
 
+const PAGE_SIZE = 100;
+
 export default function AdminUsersPage() {
   const { user } = useAuth();
   const { lang } = useSettings();
@@ -78,14 +80,14 @@ export default function AdminUsersPage() {
     }
   }
 
-  const load = useCallback(async (key?: string) => {
+  const load = useCallback(async (key?: string, offset = 0) => {
     // Moderator/admin oturumu varsa anahtar gerekmez (cookie otomatik taşınır); yoksa girilen anahtar kullanılır.
     const creds = isModerator ? {} : { apiKey: key ?? apiKey };
     if (!isModerator && !(creds.apiKey ?? "").trim()) return;
     setLoading(true); setError("");
     try {
-      const data = await fetchUsers(creds, 100, 0, tier || undefined);
-      setUsers(data.items);
+      const data = await fetchUsers(creds, PAGE_SIZE, offset, tier || undefined);
+      setUsers((prev) => (offset ? [...prev, ...data.items.filter((u) => !prev.some((p) => p.id === u.id))] : data.items));
       setTotal(data.total);
       setLoaded(true);
     } catch (err: unknown) {
@@ -345,6 +347,13 @@ export default function AdminUsersPage() {
                 </tbody>
               </table>
             </div>
+            {users.length < total && (
+              <div style={{ padding: 16, textAlign: "center" }}>
+                <button className="btn-secondary tap" disabled={loading} onClick={() => load(undefined, users.length)}>
+                  {loading ? t.loadingShort : `${t.loadMore} (${users.length}/${total})`}
+                </button>
+              </div>
+            )}
           </div>
         </>
       )}

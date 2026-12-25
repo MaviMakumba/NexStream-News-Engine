@@ -71,14 +71,15 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      # Bunlar olmadan da site açılır (arama kelimeyle çalışır); biri bozulunca site kapalı kalmasın.
       redpanda:
-        condition: service_healthy
+        condition: service_started
       chromadb:
         condition: service_started
       redis:
         condition: service_healthy
       embedder:
-        condition: service_healthy
+        condition: service_started
     # --root-path /api: nginx bu servise proxy'lerken /api/ prefix'ini SIYIRIYOR
     # (bkz. nginx.conf location /api/), yani uvicorn kendi rotalarını hâlâ
     # /docs, /openapi.json vb. olarak tanımlıyor — DOĞRU. Ama --root-path

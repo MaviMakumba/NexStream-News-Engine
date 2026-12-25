@@ -178,6 +178,14 @@ class UserRepository(UserRepositoryPort):
         self.db.commit()
         return True
 
+    def update_name(self, user_id: int, name: str) -> bool:
+        orm = self.db.query(UserORM).filter(UserORM.id == user_id).first()
+        if not orm:
+            return False
+        orm.name = name
+        self.db.commit()
+        return True
+
     def delete_user(self, user_id: int) -> bool:
         """Kullanıcıyı ve KENDİSİNE bağlı tüm satırları kalıcı olarak siler
         (v2.1.2, hesap silme; v2.2'de saved_articles eklendi). FK CASCADE yok
@@ -237,7 +245,7 @@ class UserRepository(UserRepositoryPort):
     def create_reset_token(self, reset_token: PasswordResetToken) -> PasswordResetToken:
         orm = PasswordResetTokenORM(
             user_id=reset_token.user_id,
-            token=reset_token.token,
+            token=hash_api_key(reset_token.token),
             expires_at=reset_token.expires_at,
         )
         self.db.add(orm)
@@ -248,10 +256,18 @@ class UserRepository(UserRepositoryPort):
     def get_reset_token(self, token: str) -> Optional[PasswordResetToken]:
         orm = (
             self.db.query(PasswordResetTokenORM)
-            .filter(PasswordResetTokenORM.token == token)
+            .filter(PasswordResetTokenORM.token == hash_api_key(token))
             .first()
         )
         return self._to_reset_token(orm) if orm else None
+
+    def revoke_reset_tokens(self, user_id: int) -> None:
+        (
+            self.db.query(PasswordResetTokenORM)
+            .filter(PasswordResetTokenORM.user_id == user_id, PasswordResetTokenORM.used.is_(False))
+            .update({"used": True}, synchronize_session=False)
+        )
+        self.db.commit()
 
     def mark_reset_token_used(self, token: str) -> bool:
         """Token'ı ATOMİK olarak tüketir; ilk çağrı True, sonrakiler False döner.
@@ -263,7 +279,7 @@ class UserRepository(UserRepositoryPort):
         """
         updated = (
             self.db.query(PasswordResetTokenORM)
-            .filter(PasswordResetTokenORM.token == token, PasswordResetTokenORM.used.is_(False))
+            .filter(PasswordResetTokenORM.token == hash_api_key(token), PasswordResetTokenORM.used.is_(False))
             .update({"used": True}, synchronize_session=False)
         )
         self.db.commit()
@@ -274,7 +290,7 @@ class UserRepository(UserRepositoryPort):
     def create_verification_token(self, verification_token: EmailVerificationToken) -> EmailVerificationToken:
         orm = EmailVerificationTokenORM(
             user_id=verification_token.user_id,
-            token=verification_token.token,
+            token=hash_api_key(verification_token.token),
             expires_at=verification_token.expires_at,
         )
         self.db.add(orm)
@@ -285,7 +301,7 @@ class UserRepository(UserRepositoryPort):
     def get_verification_token(self, token: str) -> Optional[EmailVerificationToken]:
         orm = (
             self.db.query(EmailVerificationTokenORM)
-            .filter(EmailVerificationTokenORM.token == token)
+            .filter(EmailVerificationTokenORM.token == hash_api_key(token))
             .first()
         )
         return self._to_verification_token(orm) if orm else None
@@ -294,7 +310,7 @@ class UserRepository(UserRepositoryPort):
         """Token'ı ATOMİK olarak tüketir — gerekçe mark_reset_token_used ile aynı."""
         updated = (
             self.db.query(EmailVerificationTokenORM)
-            .filter(EmailVerificationTokenORM.token == token, EmailVerificationTokenORM.used.is_(False))
+            .filter(EmailVerificationTokenORM.token == hash_api_key(token), EmailVerificationTokenORM.used.is_(False))
             .update({"used": True}, synchronize_session=False)
         )
         self.db.commit()

@@ -317,3 +317,102 @@ def test_query_expansion_stops_at_its_budget_and_does_not_cache_the_refusal():
     assert expander.expand("iki") == []
     assert inner.expand.call_count == 1
     assert cache.set.call_count == 1
+
+
+# ── Tarama sonrası kalan hatalar ─────────────────────────────────────────────
+
+def test_dotted_capital_i_is_not_split_into_two_words():
+    from src.application.services.news_service import NewsService
+    assert NewsService._tokenize("İran") == ["iran"]
+
+
+def test_instant_alerts_stop_when_the_plan_or_account_ends():
+    from src.adapters.repositories.orm_models import SubscriberORM
+    from src.adapters.repositories.subscriber_repository import SubscriberRepository
+    engine = create_engine("sqlite://")
+    UserORM.__table__.create(engine)
+    SubscriberORM.__table__.create(engine)
+    s = sessionmaker(bind=engine)()
+    for name, tier, role, active in [("pro", "pro", "user", True), ("free", "free", "user", True),
+                                     ("banned", "pro", "user", False), ("owner", "free", "owner", True)]:
+        s.add(UserORM(email=f"{name}@x.com", password_hash="x", tier=tier, role=role, is_active=active, email_verified=True))
+        s.add(SubscriberORM(email=f"{name}@x.com", frequency="instant", keywords=["a"], is_active=True))
+    s.add(UserORM(email="gunluk@x.com", password_hash="x", tier="pro", role="user", is_active=True, email_verified=True))
+    s.add(SubscriberORM(email="gunluk@x.com", frequency="daily", keywords=["a"], is_active=True))
+    s.add(SubscriberORM(email="yabanci@x.com", frequency="instant", keywords=["a"], is_active=True))
+    s.commit()
+    assert {x.email for x in SubscriberRepository(s).get_instant_alert_subscribers()} == {"pro@x.com", "owner@x.com"}
+
+
+def test_story_window_is_centred_on_the_article(db):
+    now = datetime.now(timezone.utc)
+    for i, days in enumerate((0, 10, 11, 14)):
+        db.add(NewsORM(title=f"t{i}", source="AA", url=f"u{i}", content="c", entities={"persons": ["a"]},
+                       created_at=now - timedelta(days=days)))
+    db.commit()
+    repo = NewsRepository(db)
+    assert {a.url for a in repo.get_recent_articles_with_entities(48, around=now - timedelta(days=10))} == {"u1", "u2"}
+    assert {a.url for a in repo.get_recent_articles_with_entities(48)} == {"u0"}
+
+
+def test_mail_tokens_are_stored_hashed():
+    from src.adapters.repositories.orm_models import PasswordResetTokenORM
+    from src.domain.models.user import PasswordResetToken
+    engine = create_engine("sqlite://")
+    PasswordResetTokenORM.__table__.create(engine)
+    s = sessionmaker(bind=engine)()
+    repo = UserRepository(s)
+    repo.create_reset_token(PasswordResetToken(user_id=1, token="ham", expires_at=datetime.now(timezone.utc)))
+    stored = s.query(PasswordResetTokenORM).one().token
+    assert stored != "ham"
+    assert repo.get_reset_token(stored) is None
+    assert repo.get_reset_token("ham").user_id == 1
+    assert [repo.mark_reset_token_used("ham"), repo.mark_reset_token_used("ham")] == [True, False]
+
+
+@pytest.mark.parametrize("raw", ["99999999999999999999999999_1", "-99999999999999999999999_1", "x_1", "1_x"])
+def test_broken_cursor_is_a_value_error(raw):
+    from src.domain.news_cursor import decode_cursor
+    with pytest.raises(ValueError):
+        decode_cursor(raw)
+
+
+def test_value_that_does_not_fit_the_column_is_a_400(app_client):
+    from sqlalchemy.exc import DataError
+    with patch("src.adapters.api.routers.auth_router.UserRepository") as repo:
+        repo.return_value.get_by_email.side_effect = DataError("select", {}, Exception("out of range"))
+        r = app_client.post("/auth/forgot-password", json={"email": "a@example.com"})
+    assert r.status_code == 400
+
+
+def test_simultaneous_registration_is_a_conflict(app_client):
+    from sqlalchemy.exc import IntegrityError
+    with patch("src.adapters.api.routers.auth_router.UserRepository") as repo, \
+         patch("src.adapters.api.routers.auth_router._assert_deliverable_email"):
+        repo.return_value.get_by_email.return_value = None
+        repo.return_value.create_user.side_effect = IntegrityError("insert", {}, Exception("dup"))
+        r = app_client.post("/auth/register", json={"email": "a@example.com", "password": "uzunparola1"})
+    assert r.status_code == 409
+
+
+def test_csv_cells_cannot_become_formulas():
+    from src.adapters.api.routers.v1.news_router_v1 import _csv_safe
+    assert [_csv_safe(v) for v in ("=1+1", "+x", "-x", "@x", "Haber", -0.5)] == ["'=1+1", "'+x", "'-x", "'@x", "Haber", -0.5]
+
+
+def test_ipv6_visitors_are_counted_per_network():
+    from src.adapters.api.limiter import rate_limit_key
+    def key(ip):
+        return rate_limit_key(SimpleNamespace(headers={"x-real-ip": ip}, client=None))
+    assert key("2001:db8:1:2::1") == key("2001:db8:1:2:ffff::9") != key("2001:db8:1:3::1")
+    assert key("203.0.113.10") == "203.0.113.10"
+
+
+@pytest.mark.parametrize("url", [
+    "https://evil.com\\.notify.windows.com/x", "https://evil.com\\@fcm.googleapis.com/x",
+    "https://@fcm.googleapis.com/x", "https://evil.com%5c.notify.windows.com/x",
+])
+def test_push_allowlist_rejects_ambiguous_hosts(url):
+    from src.domain.policies.push_endpoint_policy import is_allowed_push_endpoint
+    assert not is_allowed_push_endpoint(url)
+    assert is_allowed_push_endpoint("https://db5p.notify.windows.com/w/?token=a")

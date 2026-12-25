@@ -126,6 +126,7 @@ async def test_newsletter_job_includes_active_sponsor():
          patch("src.adapters.scheduling.newsletter_job.get_active_sponsor", return_value=active_sponsor):
 
         db = MagicMock()
+        db.execute.return_value.rowcount = 1
         MockSession.return_value.__enter__ = MagicMock(return_value=db)
         MockSession.return_value.__exit__ = MagicMock(return_value=None)
         MockSession.return_value = db
@@ -160,6 +161,7 @@ async def test_newsletter_job_works_without_sponsor():
          patch("src.adapters.scheduling.newsletter_job.get_active_sponsor", return_value=None):
 
         db = MagicMock()
+        db.execute.return_value.rowcount = 1
         MockSession.return_value = db
 
         news_repo = MagicMock()
@@ -220,73 +222,54 @@ def test_personalize_respects_limit():
     assert len(_personalize(pool, sub, limit=2)) == 2
 
 
-# ── Çoklu-worker duplicate önleme (20 Ağu 2026'da canlıda bulundu) ────────────
+# ── Günde bir kez: iki süreç, yeniden başlatma ────────────────────────────────
 
-@pytest.mark.asyncio
-async def test_send_digests_skips_when_advisory_lock_not_acquired():
-    """Prod 2 uvicorn worker'ı ile çalışıyor, ikisi de aynı anda dijest
-    döngüsüne uyanıyor. Postgres advisory lock'u alamayan worker (ör. diğer
-    worker zaten gönderiyor) hiç mail göndermemeli — eskiden ikisi de
-    gönderiyordu, abone günde 2 mail alıyordu."""
-    from src.adapters.scheduling.newsletter_job import _send_digests
-
-    mock_email = MagicMock()
-    mock_email.send_digest.return_value = True
-
-    with patch("src.adapters.scheduling.newsletter_job.SessionLocal") as MockSession, \
-         patch("src.adapters.scheduling.newsletter_job.NewsRepository") as MockNewsRepo, \
-         patch("src.adapters.scheduling.newsletter_job.SubscriberRepository") as MockSubRepo:
-
-        db = MagicMock()
-        db.execute.return_value.scalar.return_value = False  # kilit başka worker'da
-        MockSession.return_value = db
-
-        news_repo = MagicMock()
-        news_repo.get_latest_news.return_value = [_article()]
-        MockNewsRepo.return_value = news_repo
-
-        from src.domain.models.subscriber import Subscriber
-        sub_repo = MagicMock()
-        sub_repo.get_active_subscribers.return_value = [Subscriber(email="x@test.com", frequency="daily")]
-        MockSubRepo.return_value = sub_repo
-
-        await _send_digests(mock_email)
-
-    mock_email.send_digest.assert_not_called()
+@pytest.fixture
+def job_db():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from src.adapters.repositories.orm_models import JobRunORM
+    engine = create_engine("sqlite://")
+    JobRunORM.__table__.create(engine)
+    session = sessionmaker(bind=engine)()
+    yield session
+    session.close()
 
 
-@pytest.mark.asyncio
-async def test_send_digests_releases_lock_after_sending():
-    """Kilidi alan worker işini bitirince serbest bırakmalı — yoksa ertesi gün
-    hiçbir worker dijest gönderemez (aynı pooled bağlantı kilidi hep tutar)."""
-    from src.adapters.scheduling.newsletter_job import _send_digests, _DIGEST_LOCK_KEY
+def test_a_day_can_be_claimed_only_once(job_db):
+    from datetime import date
+    from src.adapters.repositories.job_run_repository import claim_daily_run
+    day = date(2026, 12, 24)
+    assert [claim_daily_run(job_db, "digest", day) for _ in range(2)] == [True, False]
+    assert claim_daily_run(job_db, "baska", day)
+    assert claim_daily_run(job_db, "digest", date(2026, 12, 25))
+    assert not claim_daily_run(job_db, "digest", day)
 
-    mock_email = MagicMock()
-    mock_email.send_digest.return_value = True
 
-    with patch("src.adapters.scheduling.newsletter_job.SessionLocal") as MockSession, \
-         patch("src.adapters.scheduling.newsletter_job.NewsRepository") as MockNewsRepo, \
-         patch("src.adapters.scheduling.newsletter_job.SubscriberRepository") as MockSubRepo, \
-         patch("src.adapters.scheduling.newsletter_job.get_active_sponsor", return_value=None):
+def test_second_process_does_not_send_the_digest_again(job_db):
+    from src.adapters.scheduling import newsletter_job
+    from src.domain.models.subscriber import Subscriber
+    email = MagicMock()
+    with patch.object(newsletter_job, "SessionLocal", return_value=job_db), \
+         patch.object(newsletter_job, "NewsRepository") as news, \
+         patch.object(newsletter_job, "SubscriberRepository") as subs, \
+         patch.object(newsletter_job, "get_active_sponsor", return_value=None):
+        news.return_value.get_latest_news.return_value = [_article()]
+        subs.return_value.get_active_subscribers.return_value = [Subscriber(email="x@test.com", frequency="daily")]
+        newsletter_job._send_digests_sync(email)
+        newsletter_job._send_digests_sync(email)
+    email.send_digest.assert_called_once()
 
-        db = MagicMock()
-        db.execute.return_value.scalar.return_value = True  # kilit alındı
-        MockSession.return_value = db
 
-        news_repo = MagicMock()
-        news_repo.get_latest_news.return_value = [_article()]
-        MockNewsRepo.return_value = news_repo
-
-        from src.domain.models.subscriber import Subscriber
-        sub_repo = MagicMock()
-        sub_repo.get_active_subscribers.return_value = [Subscriber(email="x@test.com", frequency="daily")]
-        MockSubRepo.return_value = sub_repo
-
-        await _send_digests(mock_email)
-
-    unlock_calls = [c for c in db.execute.call_args_list if "pg_advisory_unlock" in str(c.args[0])]
-    assert len(unlock_calls) == 1
-    assert unlock_calls[0].args[1] == {"key": _DIGEST_LOCK_KEY}
+@pytest.mark.parametrize("hour,minute,due,wait_hours", [
+    (5, 0, False, 1), (6, 0, True, 24), (8, 30, True, 21.5), (12, 0, False, 18), (23, 0, False, 7),
+])
+def test_digest_catches_up_after_a_restart(monkeypatch, hour, minute, due, wait_hours):
+    from datetime import datetime, timezone
+    from src.adapters.scheduling import newsletter_job
+    monkeypatch.setattr(newsletter_job.settings, "newsletter_hour_utc", 6)
+    now = datetime(2026, 12, 24, hour, minute, tzinfo=timezone.utc)
+    assert newsletter_job._next_step(now) == (due, wait_hours * 3600)
 
 
 @pytest.mark.asyncio
@@ -306,7 +289,7 @@ async def test_send_digests_sends_different_articles_per_subscriber_preference()
          patch("src.adapters.scheduling.newsletter_job.SubscriberRepository") as MockSubRepo, \
          patch("src.adapters.scheduling.newsletter_job.get_active_sponsor", return_value=None):
 
-        MockSession.return_value = MagicMock()
+        MockSession.return_value.execute.return_value.rowcount = 1
         news_repo = MagicMock()
         news_repo.get_latest_news.return_value = [sports, politics]
         MockNewsRepo.return_value = news_repo

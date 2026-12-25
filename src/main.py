@@ -19,6 +19,9 @@ import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import DataError
 from slowapi.errors import RateLimitExceeded
 from slowapi import _rate_limit_exceeded_handler
 from prometheus_fastapi_instrumentator import Instrumentator
@@ -48,14 +51,24 @@ from src.adapters.notifications.email_adapter import get_email_adapter, ConsoleE
 from src.adapters.scheduling.newsletter_job import run_newsletter_job
 from src.adapters.scheduling.retention_job import run_retention_job
 from src.adapters.scheduling.tls_expiry_job import run_tls_expiry_job
-from src.dependencies import set_message_publisher, get_search_repository, set_notifier
+from src.dependencies import set_message_publisher, set_notifier
 
 setup_logging()
 init_sentry("app")
 log = logging.getLogger(__name__)
 
 # Dev ortamında tabloları otomatik oluşturur; prod'da migrations/ script'leri esastır.
-Base.metadata.create_all(bind=engine)
+
+
+def _create_missing_tables() -> None:
+    """Prod'da iki API süreci aynı anda açılır; kilit olmadan yeni tabloyu ikisi birden kurmaya kalkar."""
+    with engine.begin() as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _SCHEMA_LOCK_KEY})
+        Base.metadata.create_all(bind=conn)
+
+
+_SCHEMA_LOCK_KEY = 8172604
+_create_missing_tables()
 
 kafka_adapter = KafkaPublisherAdapter(bootstrap_servers=settings.kafka_bootstrap_servers)
 
@@ -132,17 +145,8 @@ async def _broadcast_new_articles(notifier: WebSocketNotifier) -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Uygulama ömrü: kaynakları sırayla aç, kapanışta ters sırayla temizle."""
-    await kafka_adapter.start()
+    kafka_task = asyncio.create_task(kafka_adapter.start())
     set_message_publisher(kafka_adapter)
-    log.info("Message Publisher (Kafka) sisteme bağlandı.")
-
-    # Arama deposu startup'ta ısıtılır: ChromaDB bağlantısı + koleksiyon handle'ı
-    # ilk istekte kurulmasın. Model ARTIK BURADA YÜKLENMİYOR — ayrı `embedder`
-    # servisinde tek kopya duruyor (v2.0 RAM optimizasyonu), bu çağrı sadece
-    # HttpEmbedderAdapter kuruyor ve saniyeler değil milisaniyeler sürüyor.
-    log.info("Arama deposu hazırlanıyor (ChromaDB bağlantısı)...")
-    get_search_repository()
-    log.info("Arama deposu hazır.")
 
     notifier = WebSocketNotifier(
         max_per_user=settings.ws_max_connections_per_user,
@@ -162,11 +166,12 @@ async def lifespan(app: FastAPI):
 
     yield
 
+    kafka_task.cancel()
     broadcast_task.cancel()
     newsletter_task.cancel()
     retention_task.cancel()
     tls_expiry_task.cancel()
-    for task in (broadcast_task, newsletter_task, retention_task, tls_expiry_task):
+    for task in (kafka_task, broadcast_task, newsletter_task, retention_task, tls_expiry_task):
         try:
             await task
         except asyncio.CancelledError:
@@ -256,6 +261,15 @@ async def _http_exception_handler(request: Request, exc: HTTPException):
 
 app.add_exception_handler(RateLimitExceeded, _rate_limit_handler)
 app.add_exception_handler(HTTPException, _http_exception_handler)
+
+
+async def _data_error_handler(request: Request, exc: DataError):
+    """Kolona sığmayan değer (çok uzun metin, aralık dışı id) sunucu hatası değil, geçersiz girdidir."""
+    log.warning("Geçersiz girdi: %s %s (%s)", request.method, app_path(request), type(exc.orig).__name__)
+    return JSONResponse({"detail": "Invalid input"}, status_code=400)
+
+
+app.add_exception_handler(DataError, _data_error_handler)
 # request_id: nginx'in X-Request-ID'si (yoksa üretilir) → ContextVar → JSON log +
 # security_events + yanıt header'ı. Middleware'ler ters sırada sarar; bu en
 # dışta olmalı ki CORS dahil her şey request_id'li çalışsın (13 Eyl 2026).

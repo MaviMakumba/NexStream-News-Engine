@@ -5,6 +5,7 @@ yeni haber mevcut bir vektöre bu kadar yakınsa is_duplicate işaretlenir.
 """
 
 import logging
+from functools import cached_property
 from typing import Optional
 import chromadb
 from src.domain.models.article import Article
@@ -26,8 +27,13 @@ class ChromaSearchRepository:
         # Varsayılan factory'den gelir (HTTP servisi). Somut sınıf DEĞİL port
         # tip ipucu: bu sınıf hangi embedder olduğunu bilmemeli.
         self.embedder = embedder or build_embedder()
-        self.client = chromadb.HttpClient(host=settings.chroma_host, port=settings.chroma_port)
-        self.collection = self.client.get_or_create_collection(COLLECTION_NAME)
+
+    @cached_property
+    def collection(self):
+        """İlk kullanımda bağlanır (hata önbelleğe alınmaz): Chroma kapalıyken API açılır,
+        yalnız anlamsal arama boş döner ve Chroma gelince kendiliğinden düzelir."""
+        client = chromadb.HttpClient(host=settings.chroma_host, port=settings.chroma_port)
+        return client.get_or_create_collection(COLLECTION_NAME)
 
     def _article_embedding_text(self, article: Article) -> str:
         return f"{article.title}. {article.summary or article.content[:200]}"

@@ -107,6 +107,17 @@ export async function apiResetPassword(token: string, password: string) {
   });
 }
 
+export async function apiChangePassword(currentPassword: string, newPassword: string) {
+  return req<{ message: string }>(`${BASE}/auth/change-password`, {
+    method: "POST",
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  });
+}
+
+export async function apiUpdateName(name: string) {
+  return req<User>(`${BASE}/auth/me`, { method: "PATCH", body: JSON.stringify({ name }) });
+}
+
 export async function apiResendVerification(language: string) {
   return req<{ message: string }>(`${BASE}/auth/resend-verification`, {
     method: "POST",

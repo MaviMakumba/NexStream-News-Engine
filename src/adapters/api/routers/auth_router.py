@@ -21,6 +21,7 @@ from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Header, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field
 from email_validator import validate_email, EmailNotValidError
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from src.infrastructure.config.database import get_db
@@ -65,6 +66,15 @@ class ForgotPasswordRequest(BaseModel):
 class ResetPasswordRequest(BaseModel):
     token: str = Field(..., max_length=256)
     password: str = Field(..., min_length=8, max_length=128)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
+class UpdateProfileRequest(BaseModel):
+    name: str = Field(..., max_length=255)
 
 
 class ResendVerificationRequest(BaseModel):
@@ -117,6 +127,15 @@ def _set_session_cookie(response: Response, token: str) -> None:
         secure=settings.session_cookie_secure,
         path="/",
     )
+
+
+def _replace_password(repo: UserRepository, user_id: int, new_password: str) -> None:
+    """Parolayı değiştirir; tüm oturumları, API anahtarını ve bekleyen sıfırlama bağlantılarını
+    düşürür: hesaba izinsiz girmiş biri parola yenilendikten sonra içeride kalmasın."""
+    repo.update_password(user_id, _hash_password(new_password))
+    repo.revoke_reset_tokens(user_id)
+    repo.delete_sessions_for_user(user_id)
+    repo.set_api_key(user_id, None)
 
 
 def _assert_deliverable_email(email: str) -> None:
@@ -211,7 +230,11 @@ def register(request: Request, req: RegisterRequest, response: Response, db: Ses
         name=req.name,
         tier=UserTier.FREE,
     )
-    saved = repo.create_user(user)
+    try:
+        saved = repo.create_user(user)
+    except IntegrityError:  # aynı e-postayla eşzamanlı ikinci istek
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Email already registered") from None
     token = _open_session(repo, saved.id)
     _set_session_cookie(response, token)
     _send_verification_email(repo, saved, req.language)
@@ -283,6 +306,44 @@ def me(user: User = Depends(get_current_user)):
     return {**_user_payload(user), "created_at": user.created_at}
 
 
+@router.patch("/me")
+@limiter.limit("20/minute")
+def update_me(
+    request: Request,
+    req: UpdateProfileRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Görünen adı değiştirir; boş ad kabul edilir (kayıtta da zorunlu değil)."""
+    user.name = req.name.strip()
+    UserRepository(db).update_name(user.id, user.name)
+    return _user_payload(user)
+
+
+@router.post("/change-password")
+@limiter.limit("5/minute")
+def change_password(
+    request: Request,
+    req: ChangePasswordRequest,
+    response: Response,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Mevcut parola doğrulanırsa yenisini kaydeder. Diğer cihazlar düşer, bu cihaz yeni
+    bir oturumla açık kalır."""
+    if not _verify_password(req.current_password, user.password_hash):
+        record_security_event(db, request, EventCategory.ABUSE, EventType.PASSWORD_CHANGE_FAILED,
+                              email=user.email, user_id=user.id)
+        raise HTTPException(status_code=401, detail="Parola yanlış.")
+    repo = UserRepository(db)
+    _replace_password(repo, user.id, req.new_password)
+    _set_session_cookie(response, _open_session(repo, user.id))
+    record_security_event(db, request, EventCategory.AUTH, EventType.PASSWORD_CHANGED,
+                          email=user.email, user_id=user.id)
+    logger.info("Parola değiştirildi: user_id=%s", user.id)
+    return {"message": "Password updated successfully"}
+
+
 _GENERIC_FORGOT_MESSAGE = "Eğer bu e-posta kayıtlıysa, şifre sıfırlama bağlantısı gönderildi."
 
 
@@ -338,10 +399,7 @@ def reset_password(request: Request, req: ResetPasswordRequest, db: Session = De
     if not repo.mark_reset_token_used(req.token):
         _reject()
 
-    repo.update_password(reset_token.user_id, _hash_password(req.password))
-    repo.delete_sessions_for_user(reset_token.user_id)
-    # Hesabı ele geçiren kişinin ürettiği API anahtarı da şifreyle birlikte düşsün.
-    repo.set_api_key(reset_token.user_id, None)
+    _replace_password(repo, reset_token.user_id, req.password)
     record_security_event(db, request, EventCategory.AUTH, EventType.PASSWORD_RESET_DONE, user_id=reset_token.user_id)
 
     logger.info("Şifre sıfırlandı: user_id=%s", reset_token.user_id)

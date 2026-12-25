@@ -15,6 +15,7 @@ import { TierBadge } from "@/components/TierBadge";
 import { AuthLoadingScreen } from "@/components/AuthLoadingScreen";
 import { EmailVerifyBanner } from "@/components/EmailVerifyBanner";
 import { NewsCard } from "@/components/NewsCard";
+import { ProfileSettings } from "@/components/ProfileSettings";
 import { PushNotificationToggle } from "@/components/PushNotificationToggle";
 import {
   BASE, createCheckout, deleteAccount, devDowngrade, downloadExport, fetchBillingConfig, fetchMyNewsletter, fetchMyUsage,
@@ -364,6 +365,9 @@ export default function AccountPage() {
             </div>
           </div>
         </div>
+
+        {/* Parola değişince API anahtarı da iptal olur: ekrandaki anahtar ve kota bilgisi tazelenir. */}
+        <ProfileSettings onPasswordChanged={() => { setApiKey(null); loadUsage(); }} />
 
         {/* Usage & quota (v1.11) */}
         {usage && (

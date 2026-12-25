@@ -19,6 +19,11 @@ class SubscriberRepositoryPort(ABC):
     def get_active_subscribers(self) -> List[Subscriber]: ...
 
     @abstractmethod
+    def get_instant_alert_subscribers(self) -> List[Subscriber]:
+        """Anlık uyarı hakkı ŞU AN geçerli olanlar (aktif hesap, Pro ve üstü)."""
+        ...
+
+    @abstractmethod
     def get_instant_subscribers_for_keyword(self, keyword: str) -> List[Subscriber]: ...
 
     @abstractmethod

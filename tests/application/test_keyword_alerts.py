@@ -25,7 +25,7 @@ def _make_service(subscribers=None, email_ok=True):
     mock_repo = MagicMock()
     mock_analyzer = MagicMock()
     mock_sub_repo = MagicMock()
-    mock_sub_repo.get_active_subscribers.return_value = subscribers or []
+    mock_sub_repo.get_instant_alert_subscribers.return_value = subscribers or []
     mock_email = MagicMock()
     mock_email.send_alert.return_value = email_ok
     return (
@@ -48,13 +48,6 @@ def test_keyword_alert_sent_when_keyword_in_title():
     call_args = mock_email.send_alert.call_args
     assert call_args[0][0] == "fan@test.com"
     assert call_args[0][2] == "beşiktaş"
-
-
-def test_keyword_alert_not_sent_for_daily_subscriber():
-    sub = Subscriber(id=2, email="d@test.com", keywords=["beşiktaş"], frequency="daily", language="TR", is_active=True)
-    service, mock_email, _ = _make_service([sub])
-    service._send_keyword_alerts(_article("Beşiktaş şampiyon"))
-    mock_email.send_alert.assert_not_called()
 
 
 def test_keyword_alert_not_sent_when_no_match():
@@ -91,7 +84,7 @@ def test_alert_checked_in_update_news_flow():
 
     sub = _instant_subscriber(["beşiktaş"])
     mock_sub_repo = MagicMock()
-    mock_sub_repo.get_active_subscribers.return_value = [sub]
+    mock_sub_repo.get_instant_alert_subscribers.return_value = [sub]
     mock_email = MagicMock()
     mock_email.send_alert.return_value = True
 
@@ -115,7 +108,7 @@ def test_alert_checked_in_update_news_flow():
     )
     asyncio.run(service.update_news_from_source(mock_scraper))
     # Analiz bitmeden bildirim gitmez (özet boş mail olurdu).
-    mock_sub_repo.get_active_subscribers.assert_not_called()
+    mock_sub_repo.get_instant_alert_subscribers.assert_not_called()
 
     mock_repo.get_unanalyzed_articles.return_value = [article]
     mock_repo.get_recent_articles_with_entities.return_value = []
@@ -125,7 +118,7 @@ def test_alert_checked_in_update_news_flow():
         "summary": "özet", "entities": {}, "topic": "Sports",
     }]
     service.analyze_pending(1)
-    mock_sub_repo.get_active_subscribers.assert_called()
+    mock_sub_repo.get_instant_alert_subscribers.assert_called()
 
 
 def _push_sub(email="fan@test.com", endpoint="https://push.example.com/1"):
@@ -136,7 +129,7 @@ def _make_service_with_push(subscribers=None, push_subs=None, push_ok=True, web_
     mock_repo = MagicMock()
     mock_analyzer = MagicMock()
     mock_sub_repo = MagicMock()
-    mock_sub_repo.get_active_subscribers.return_value = subscribers or []
+    mock_sub_repo.get_instant_alert_subscribers.return_value = subscribers or []
     mock_email = MagicMock()
     mock_email.send_alert.return_value = True
     mock_push_repo = MagicMock()
@@ -182,7 +175,7 @@ def test_push_skipped_when_push_repository_is_none_email_still_sent():
     mock_repo = MagicMock()
     mock_analyzer = MagicMock()
     mock_sub_repo = MagicMock()
-    mock_sub_repo.get_active_subscribers.return_value = [sub]
+    mock_sub_repo.get_instant_alert_subscribers.return_value = [sub]
     mock_email = MagicMock()
     mock_email.send_alert.return_value = True
     mock_web_push = MagicMock()
