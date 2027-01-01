@@ -1,4 +1,4 @@
-fastapi==0.168.4
+fastapi==0.170.2
 uvicorn==0.58.0
 # uvicorn[standard] DEĞİL — bilinçli minimal seçim (o extras httptools/uvloop/
 # watchfiles de getirir). /ws/feed'in ASGI seviyesinde çalışması için gereken
@@ -11,7 +11,7 @@ sqlalchemy==2.0.59
 psycopg2-binary==2.9.13
 pydantic==2.14.4
 pydantic-settings==2.16.4
-python-dotenv==1.2.4
+python-dotenv==1.2.5
 requests==2.34.2
 httpx==0.29.0
 beautifulsoup4==4.15.0

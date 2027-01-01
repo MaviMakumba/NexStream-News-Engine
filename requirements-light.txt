@@ -1,6 +1,6 @@
 pydantic==2.14.4
 pydantic-settings==2.16.4
-python-dotenv==1.2.4
+python-dotenv==1.2.5
 requests==2.34.2
 aiokafka==0.15.0
 apscheduler==3.11.4
